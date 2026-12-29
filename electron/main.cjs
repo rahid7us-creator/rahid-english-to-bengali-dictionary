@@ -5,13 +5,13 @@ const APP_ID = 'com.rahid.englishbengalidictionary';
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1440,
-    height: 920,
-    minWidth: 1000,
-    minHeight: 680,
+    width: 600,
+    height: 880,
+    minWidth: 380,
+    minHeight: 620,
     show: false,
     autoHideMenuBar: true,
-    backgroundColor: '#F4EEE3',
+    backgroundColor: '#008080',
     title: 'Rahid English to Bengali dictionary',
     icon: path.join(__dirname, '..', 'src', 'assets', 'icon.png'),
     webPreferences: {

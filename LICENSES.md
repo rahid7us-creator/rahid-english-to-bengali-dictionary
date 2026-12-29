@@ -45,12 +45,11 @@ merged into one offline bundle.
 
 ## 3. Fonts and runtime
 
-- **Fraunces** — © The Fraunces Project Authors. SIL Open Font License 1.1.
-  https://github.com/undercasetype/Fraunces
-- **Outfit** — © The Outfit Project Authors. SIL Open Font License 1.1.
-  https://github.com/Outfitio/Outfit-Fonts
 - **Hind Siliguri** — © The Hind Siliguri Project Authors. SIL Open Font License 1.1.
   https://github.com/itfoundry/hind-siliguri
+- **W95FA** — a free scalable revival of the Windows 95 interface font, by
+  Arne Ekberg (MadeByArne.com). SIL Open Font License 1.1.
+  https://madebyarne.github.io/w95font/
 - **Electron** — MIT License. Copyright © Electron contributors and GitHub Inc.
   Chromium and third-party components carry their own BSD-style and other
   licenses. Electron’s license files are included in the packaged Windows app.

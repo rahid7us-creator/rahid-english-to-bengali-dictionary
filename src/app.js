@@ -1,13 +1,18 @@
-/* Rahid English to Bengali dictionary — offline app logic */
+/* Rahid English to Bengali dictionary - Retro Windows-style offline app */
 (function () {
   'use strict';
 
   const DATA = window.RAHID_DATA;
-  const splash = document.getElementById('splash');
-  const splashNote = document.getElementById('splashNote');
+  const APP_VERSION = '2.0.0';
+  const SEARCH_LIMIT = 80;
+  const BROWSE_STEP = 80;
+  const SAVED_KEY = 'rahid.saved.v1';
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyz'.split('');
+
+  const bootNote = document.getElementById('bootNote');
 
   if (!DATA) {
-    if (splashNote) splashNote.textContent = 'Dictionary data could not be loaded.';
+    if (bootNote) bootNote.textContent = 'Dictionary data could not be loaded.';
     return;
   }
 
@@ -27,12 +32,10 @@
       rich: true
     });
   }
-  const extMap = DATA.ext;
+  const extMap = DATA.ext || {};
   const fullKeys = Array.from(fullMap.keys());
+  const fullKeysSorted = fullKeys.slice().sort();
   const allWords = fullKeys.concat(Object.keys(extMap)).sort();
-
-  const SEARCH_LIMIT = 80;
-  const STORE = { saved: 'rahid.saved.v1', recent: 'rahid.recent.v1', theme: 'rahid.theme.v1' };
 
   const POPULAR = [
     'love', 'friend', 'dream', 'hope', 'courage', 'knowledge', 'freedom', 'peace',
@@ -43,7 +46,7 @@
     'serendipity', 'resilience', 'empathy'
   ].filter((word) => lookup(word));
 
-  const WORD_OF_DAY_POOL = [
+  const EXAM_POOL = [
     'serendipity', 'ephemeral', 'resilience', 'empathy', 'nostalgia', 'euphoria', 'eloquent',
     'wanderlust', 'solitude', 'gratitude', 'mellifluous', 'luminous', 'serene', 'zephyr',
     'petrichor', 'halcyon', 'iridescent', 'sanguine', 'blossom', 'horizon', 'cascade',
@@ -51,7 +54,6 @@
     'tenacious', 'ethereal', 'vivid', 'cherish', 'flourish', 'dazzle', 'moonlight', 'sunrise'
   ].filter((word) => fullMap.has(word));
 
-  const SUGGESTIONS = ['book', 'beautiful', 'love', 'dream', 'serendipity', 'cat'].filter((word) => lookup(word));
   const SPEECH_OK = typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
   const numberFormatter = new Intl.NumberFormat('en-US');
 
@@ -73,10 +75,10 @@
 
   // ---------- Helpers ----------
   function normalize(value) {
-    return String(value == null ? '' : value).toLowerCase().replace(/\s+/g, ' ').trim();
+    return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toLowerCase().normalize('NFC');
   }
 
-  function escapeHtml(value) {
+  function esc(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, (ch) => (
       { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]
     ));
@@ -91,43 +93,6 @@
     return numberFormatter.format(Number(value) || 0);
   }
 
-  function icon(name, extraClass) {
-    return '<svg class="icon' + (extraClass ? ' ' + extraClass : '') + '" aria-hidden="true"><use href="#i-' + name + '"></use></svg>';
-  }
-
-  function isMobile() {
-    return window.matchMedia('(max-width: 980px)').matches;
-  }
-
-  function loadArray(key, max) {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(key) || '[]');
-      if (!Array.isArray(parsed)) return [];
-      const seen = new Set();
-      const out = [];
-      for (const value of parsed) {
-        if (typeof value !== 'string') continue;
-        const k = value.toLowerCase();
-        if (seen.has(k) || !lookup(k)) continue;
-        seen.add(k);
-        out.push(k);
-        if (out.length >= max) break;
-      }
-      return out;
-    } catch (error) {
-      return [];
-    }
-  }
-
-  function persist(key, value) {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch (error) {
-      /* Storage may be disabled — the app still works for this session. */
-    }
-  }
-
-  // ---------- Search ----------
   function lowerBound(sorted, target) {
     let lo = 0;
     let hi = sorted.length;
@@ -139,30 +104,123 @@
     return lo;
   }
 
-  function searchWords(rawQuery) {
+  function countLetter(source, letter) {
+    return lowerBound(source, letter + '\uFFFF') - lowerBound(source, letter);
+  }
+
+  function browseSlice(source, letter, limit) {
+    let index = lowerBound(source, letter);
+    const out = [];
+    while (index < source.length && source[index].startsWith(letter)) {
+      out.push(source[index]);
+      index += 1;
+      if (out.length >= limit) break;
+    }
+    return out;
+  }
+
+  function shuffle(list) {
+    const arr = list.slice();
+    for (let i = arr.length - 1; i > 0; i -= 1) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function loadSaved() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVED_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      const seen = new Set();
+      const out = [];
+      for (const value of parsed) {
+        if (typeof value !== 'string') continue;
+        const key = value.toLowerCase();
+        if (seen.has(key) || !lookup(key)) continue;
+        seen.add(key);
+        out.push(key);
+        if (out.length >= 500) break;
+      }
+      return out;
+    } catch (error) {
+      return [];
+    }
+  }
+
+  function persistSaved() {
+    try {
+      localStorage.setItem(SAVED_KEY, JSON.stringify(savedWords));
+    } catch (error) {
+      /* Storage may be disabled; saving still works for this session. */
+    }
+  }
+
+  const savedWords = loadSaved();
+
+  // ---------- Dictionaries and search ----------
+  const MODES = {
+    e2b: {
+      title: 'Dictionary - English to Bengali',
+      bnTitle: 'ইংরেজি থেকে বাংলা',
+      label: 'TYPE THE WORD',
+      placeholder: 'Type an English word...',
+      lang: 'en',
+      browse: true
+    },
+    b2e: {
+      title: 'Dictionary - Bengali to English',
+      bnTitle: 'বাংলা থেকে ইংরেজি',
+      label: 'বাংলা শব্দ বা অর্থ লিখুন',
+      placeholder: 'বাংলা অর্থ লিখুন...',
+      lang: 'bn',
+      browse: false
+    },
+    e2e: {
+      title: 'Dictionary - English to English',
+      bnTitle: 'ইংরেজি থেকে ইংরেজি',
+      label: 'TYPE THE WORD',
+      placeholder: 'Type an English word...',
+      lang: 'en',
+      browse: true
+    },
+    saved: {
+      title: 'Saved Words',
+      bnTitle: 'সংরক্ষিত শব্দ',
+      label: 'FILTER SAVED WORDS',
+      placeholder: 'Filter saved words...',
+      lang: 'en',
+      browse: false
+    }
+  };
+
+  function searchEnglish(rawQuery, richOnly) {
     const q = normalize(rawQuery);
     if (!q) return [];
     const seen = new Set();
     const out = [];
     const push = (word) => {
-      if (word && !seen.has(word)) {
-        seen.add(word);
-        out.push(word);
+      const key = String(word).toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        out.push(key);
       }
     };
 
-    if (lookup(q)) push(q);
-
-    // Common words first when they share the prefix.
+    if (!richOnly || fullMap.has(q)) {
+      if (lookup(q)) push(q);
+    }
     for (const word of POPULAR) {
-      if (word.startsWith(q)) push(word);
+      if ((!richOnly || fullMap.has(word)) && word.startsWith(q)) push(word);
     }
 
-    // Prefix range, shortest words first.
-    let index = lowerBound(allWords, q);
+    const source = richOnly ? fullKeysSorted : allWords;
+    let index = lowerBound(source, q);
     const prefix = [];
-    while (index < allWords.length && allWords[index].startsWith(q) && prefix.length < 900) {
-      prefix.push(allWords[index]);
+    while (index < source.length && source[index].startsWith(q) && prefix.length < 900) {
+      prefix.push(source[index]);
       index += 1;
     }
     prefix.sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0));
@@ -171,16 +229,15 @@
       if (out.length >= SEARCH_LIMIT) break;
     }
 
-    // If the query is not at the start of enough words, look inside words too.
     if (out.length < 12) {
-      for (const word of fullKeys) {
+      for (const word of fullKeysSorted) {
         if (word.includes(q)) {
           push(word);
           if (out.length >= SEARCH_LIMIT) break;
         }
       }
     }
-    if (out.length < 12) {
+    if (out.length < 12 && !richOnly) {
       for (const word of allWords) {
         if (word.includes(q)) {
           push(word);
@@ -191,648 +248,607 @@
     return out.slice(0, SEARCH_LIMIT);
   }
 
-  // ---------- Persistent state ----------
-  const savedWords = loadArray(STORE.saved, 500);
-  const recentWords = loadArray(STORE.recent, 24);
-  let theme = 'light';
-  try {
-    theme = localStorage.getItem(STORE.theme) === 'dark' ? 'dark' : 'light';
-  } catch (error) {
-    theme = 'light';
+  let bengaliIndex = null;
+  function getBengaliIndex() {
+    if (bengaliIndex) return bengaliIndex;
+    bengaliIndex = [];
+    for (const item of fullMap.values()) {
+      const bnNorm = item.bn.map((b) => normalize(b)).filter(Boolean);
+      if (!bnNorm.length) continue;
+      bengaliIndex.push({ key: item.key, word: item.word, bnNorm });
+    }
+    return bengaliIndex;
   }
 
-  function dayNumber() {
-    const now = new Date();
-    return Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86400000);
-  }
-  const WORD_OF_DAY = WORD_OF_DAY_POOL.length
-    ? WORD_OF_DAY_POOL[((dayNumber() % WORD_OF_DAY_POOL.length) + WORD_OF_DAY_POOL.length) % WORD_OF_DAY_POOL.length]
-    : (POPULAR[0] || null);
-
-  const state = {
-    view: 'discover',
-    query: '',
-    results: [],
-    selected: WORD_OF_DAY,
-    detailOpen: false,
-    listScrollPos: 0
-  };
-
-  // ---------- DOM ----------
-  const els = {
-    searchInput: document.getElementById('searchInput'),
-    searchBox: document.getElementById('searchBox'),
-    clearSearch: document.getElementById('clearSearch'),
-    searchMeta: document.getElementById('searchMeta'),
-    searchKbd: document.getElementById('searchKbd'),
-    pageEyebrow: document.getElementById('pageEyebrow'),
-    pageTitle: document.getElementById('pageTitle'),
-    pageSub: document.getElementById('pageSub'),
-    listTitle: document.getElementById('listTitle'),
-    listSub: document.getElementById('listSub'),
-    wordList: document.getElementById('wordList'),
-    listFoot: document.getElementById('listFoot'),
-    shuffleBtn: document.getElementById('shuffleBtn'),
-    detailPanel: document.getElementById('detailPanel'),
-    detailContent: document.getElementById('detailContent'),
-    savedCount: document.getElementById('savedCount'),
-    savedCountMobile: document.getElementById('savedCountMobile'),
-    sidebarTotal: document.getElementById('sidebarTotal'),
-    toast: document.getElementById('toast')
-  };
-
-  if (els.sidebarTotal) els.sidebarTotal.textContent = formatNumber(meta.total);
-  if (els.searchKbd) els.searchKbd.textContent = /Mac|iPhone|iPad/i.test(navigator.platform || '') ? '⌘ K' : 'Ctrl K';
-
-  // ---------- Theme ----------
-  function applyTheme(nextTheme) {
-    theme = nextTheme === 'dark' ? 'dark' : 'light';
-    document.documentElement.dataset.theme = theme;
-    const isDark = theme === 'dark';
-    document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
-      button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-      const label = button.querySelector('.theme-label');
-      if (label) label.textContent = isDark ? 'Light mode' : 'Dark mode';
-    });
-    const themeMeta = document.querySelector('meta[name="theme-color"]');
-    if (themeMeta) themeMeta.setAttribute('content', isDark ? '#0B1210' : '#0F3D33');
-    // Keep Android status/navigation bar icons readable in both themes.
-    try {
-      const systemBars = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SystemBars;
-      if (systemBars && typeof systemBars.setStyle === 'function') {
-        const request = systemBars.setStyle({ style: isDark ? 'DARK' : 'LIGHT' });
-        if (request && typeof request.catch === 'function') request.catch(() => {});
+  function reverseSearch(rawQuery) {
+    const query = normalize(rawQuery);
+    if (!query) return [];
+    const index = getBengaliIndex();
+    const matched = [];
+    for (const entry of index) {
+      let rank = 3;
+      for (const b of entry.bnNorm) {
+        if (b === query) { rank = 0; break; }
+        if (b.startsWith(query)) rank = Math.min(rank, 1);
+        else if (b.includes(query)) rank = Math.min(rank, 2);
       }
-    } catch (error) { /* Not running inside the Android shell. */ }
+      if (rank < 3) matched.push({ key: entry.key, word: entry.word, rank, len: entry.word.length });
+    }
+    matched.sort((a, b) => a.rank - b.rank || a.len - b.len || (a.word < b.word ? -1 : a.word > b.word ? 1 : 0));
+    return matched.slice(0, SEARCH_LIMIT).map((m) => m.key);
   }
 
-  function toggleTheme() {
-    applyTheme(theme === 'dark' ? 'light' : 'dark');
-    try { localStorage.setItem(STORE.theme, theme); } catch (error) { /* ignore */ }
-  }
-
-  // ---------- Toast ----------
-  let toastTimer = null;
-  function showToast(message) {
-    if (!els.toast) return;
-    els.toast.textContent = message;
-    els.toast.classList.add('is-visible');
-    window.clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => els.toast.classList.remove('is-visible'), 2800);
-  }
-
-  // ---------- Data derived views ----------
-  function currentList() {
-    if (normalize(state.query)) return state.results;
-    if (state.view === 'saved') return savedWords.filter((word) => lookup(word));
-    if (state.view === 'recent') return recentWords.filter((word) => lookup(word));
-    if (state.view === 'discover') return POPULAR;
-    return [];
-  }
-
-  function addRecent(key) {
-    const index = recentWords.indexOf(key);
-    if (index !== -1) recentWords.splice(index, 1);
-    recentWords.unshift(key);
-    if (recentWords.length > 24) recentWords.length = 24;
-    persist(STORE.recent, recentWords);
-  }
-
-  // ---------- Rendering: navigation, heading, search chrome ----------
-  const VIEW_COPY = {
-    discover: ['Explore the language', 'Discover', 'A word bridge between English and বাংলা.'],
-    saved: ['Your collection', 'Saved words', 'Words you want to keep close.'],
-    recent: ['Your trail', 'Recently viewed', 'Pick up where you left off.'],
-    about: ['The story', 'About Rahid', 'A small, offline bridge between two languages.']
+  // ---------- State ----------
+  const state = {
+    screen: 'menu',
+    dict: {
+      mode: 'e2b',
+      query: '',
+      results: [],
+      selected: null,
+      browseLetter: 'a',
+      browseLimit: BROWSE_STEP,
+      status: ''
+    },
+    vocab: {
+      kind: 'multimedia',
+      category: 'everyday',
+      words: [],
+      selected: null,
+      status: ''
+    },
+    grammar: { tab: 0 },
+    quiz: {
+      type: 'ant',
+      questions: [],
+      index: 0,
+      started: false,
+      finished: false,
+      answers: [],
+      right: 0,
+      wrong: 0,
+      feedback: '',
+      feedbackKind: ''
+    }
   };
 
-  function syncBodyClasses() {
-    document.body.classList.toggle('detail-open', state.detailOpen);
-    document.body.classList.toggle('about-mode', state.view === 'about');
-  }
+  let dialogOpen = false;
+  let ignoreNextPop = false;
+  const screenEl = document.getElementById('screen');
+  const windowTitleEl = document.getElementById('windowTitle');
+  const windowButtonsEl = document.getElementById('windowButtons');
+  const dialogBackdrop = document.getElementById('dialogBackdrop');
+  const dialogWindow = document.getElementById('dialogWindow');
+  const dialogTitle = document.getElementById('dialogTitle');
+  const dialogBody = document.getElementById('dialogBody');
+  const dialogOk = document.getElementById('dialogOk');
+  const dialogClose = document.getElementById('dialogClose');
 
-  function renderNav() {
-    document.querySelectorAll('.nav-btn, .bottom-btn').forEach((button) => {
-      const active = button.dataset.view === state.view;
-      button.classList.toggle('is-active', active);
-      if (active) button.setAttribute('aria-current', 'page');
-      else button.removeAttribute('aria-current');
-    });
-    const count = savedWords.length;
-    if (els.savedCount) els.savedCount.textContent = String(count);
-    if (els.savedCountMobile) {
-      els.savedCountMobile.textContent = String(count);
-      els.savedCountMobile.hidden = count === 0;
-    }
-  }
-
-  function renderHeading() {
-    const copy = state.view === 'saved' && normalize(state.query)
-      ? VIEW_COPY.discover
-      : VIEW_COPY[state.view] || VIEW_COPY.discover;
-    let sub = copy[2];
-    if (state.view === 'saved' && !normalize(state.query)) {
-      sub = savedWords.length
-        ? savedWords.length + (savedWords.length === 1 ? ' word kept close.' : ' words kept close.')
-        : 'Words you want to keep close.';
-    } else if (state.view === 'recent' && !normalize(state.query)) {
-      sub = recentWords.length ? 'Pick up where you left off.' : 'Your word trail will appear here.';
-    }
-    if (els.pageEyebrow) els.pageEyebrow.textContent = copy[0];
-    if (els.pageTitle) els.pageTitle.textContent = copy[1];
-    if (els.pageSub) els.pageSub.textContent = sub;
-  }
-
-  function renderSearchChrome() {
-    const hasText = els.searchInput.value.length > 0;
-    if (els.clearSearch) els.clearSearch.hidden = !hasText;
-    if (!els.searchMeta) return;
-    const q = normalize(state.query);
-    if (!q || state.view === 'about') {
-      els.searchMeta.textContent = '';
+  // ---------- Dialogs ----------
+  function openDialog(title, html) {
+    if (dialogOpen) {
+      dialogTitle.textContent = title;
+      dialogBody.innerHTML = html;
       return;
     }
-    const count = state.results.length;
-    if (count === 0) els.searchMeta.textContent = 'No matches';
-    else if (count >= SEARCH_LIMIT) els.searchMeta.textContent = 'Top ' + SEARCH_LIMIT + ' matches';
-    else els.searchMeta.textContent = formatNumber(count) + (count === 1 ? ' match' : ' matches');
+    dialogTitle.textContent = title;
+    dialogBody.innerHTML = html;
+    dialogBackdrop.hidden = false;
+    dialogOpen = true;
+    history.pushState({ dialog: true }, '');
+    dialogOk.focus();
   }
 
-  // ---------- Rendering: list ----------
-  function suggestionsHtml() {
-    return SUGGESTIONS.map((word) =>
-      '<button class="suggest-btn" type="button" data-suggest="' + escapeHtml(word) + '">' + escapeHtml(word) + '</button>'
-    ).join('');
+  function hideDialog() {
+    dialogBackdrop.hidden = true;
+    dialogOpen = false;
   }
 
-  function listEmptyHtml(kind) {
-    const q = normalize(state.query);
-    if (kind === 'search') {
-      return '<div class="list-empty">' +
-        '<span class="empty-icon">' + icon('search') + '</span>' +
-        '<h3>No matches for “' + escapeHtml(truncate(state.query.trim(), 26)) + '”</h3>' +
-        '<p>Check the spelling or try a shorter word.</p>' +
-        '<div class="empty-actions">' + suggestionsHtml() + '</div>' +
-        '</div>';
+  function closeDialog() {
+    if (!dialogOpen) return;
+    hideDialog();
+    if (history.state && history.state.dialog) {
+      ignoreNextPop = true;
+      history.back();
     }
-    if (kind === 'saved') {
-      return '<div class="list-empty">' +
-        '<span class="empty-icon">' + icon('bookmark') + '</span>' +
-        '<h3>No saved words yet</h3>' +
-        '<p>Tap the bookmark on any word to keep it here.</p>' +
-        '<div class="empty-actions"><button class="primary-btn" type="button" data-view="discover">' + icon('compass') + 'Discover words</button></div>' +
-        '</div>';
-    }
-    if (kind === 'recent') {
-      return '<div class="list-empty">' +
-        '<span class="empty-icon">' + icon('clock') + '</span>' +
-        '<h3>Nothing here yet</h3>' +
-        '<p>Words you open will appear here so you can find them again.</p>' +
-        '<div class="empty-actions"><button class="primary-btn" type="button" data-view="discover">' + icon('compass') + 'Find a word</button></div>' +
-        '</div>';
-    }
-    return '';
   }
 
-  function wordItemHtml(key) {
-    const item = lookup(key);
-    if (!item) return '';
-    const bnFirst = item.bn[0] || '';
-    const isActive = key === state.selected;
-    const isSaved = savedWords.includes(key);
-    const savedLabel = isSaved ? 'Remove from saved' : 'Save word';
-    return '<div class="word-item' + (isActive ? ' is-active' : '') + '" role="button" tabindex="0" data-word="' + escapeHtml(key) + '" aria-label="' + escapeHtml(item.word + ' — ' + bnFirst) + '">' +
-      '<span class="letter-tile" aria-hidden="true">' + escapeHtml(item.word.charAt(0)) + '</span>' +
-      '<span class="word-copy">' +
-        '<span class="word-main">' + escapeHtml(item.word) + '</span>' +
-        '<span class="word-bn" lang="bn">' + escapeHtml(bnFirst) + '</span>' +
-      '</span>' +
-      '<button class="star-btn' + (isSaved ? ' is-saved' : '') + '" type="button" data-save="' + escapeHtml(key) + '" aria-label="' + savedLabel + '" aria-pressed="' + (isSaved ? 'true' : 'false') + '" title="' + savedLabel + '">' + icon('bookmark') + '</button>' +
-      '</div>';
+  function showHelp() {
+    openDialog('Help', '' +
+      '<p><strong>Rahid English to Bengali dictionary</strong> is a talking offline dictionary for your phone.</p>' +
+      '<ul>' +
+        '<li><strong>Main Menu:</strong> open a dictionary mode, word cards, grammar or a quiz.</li>' +
+        '<li><strong>English to Bengali:</strong> type an English word or browse by letter. Tap a word to read its Bengali meaning.</li>' +
+        '<li><strong>Bengali to English:</strong> type a Bengali word or meaning to find English entries. This search covers the 20,145 full dictionary entries.</li>' +
+        '<li><strong>English to English:</strong> read English definitions, synonyms and antonyms from the full entries.</li>' +
+        '<li><strong>Saved Words:</strong> words you save stay on this device. Clear the filter to see them all.</li>' +
+        '<li><strong>SOUND:</strong> uses your device text-to-speech voice. On Android, make sure a text-to-speech voice is installed.</li>' +
+        '<li><strong>Phrases and words:</strong> the extended glossary gives a Bengali meaning for more than 300,000 extra English words.</li>' +
+      '</ul>' +
+      '<p>The app works fully offline. It has no account, no ads and no internet permission on Android.</p>');
   }
 
-  function renderList(options) {
-    const q = normalize(state.query);
-    if (state.view === 'about' && !q) return;
+  // ---------- Menu ----------
+  function renderMenu() {
+    return '' +
+      '<header class="masthead">' +
+        '<h1 class="masthead-title">Rahid Digital Talking Dictionary and Vocabulary</h1>' +
+        '<p class="masthead-sub">Rahid English to Bengali dictionary</p>' +
+      '</header>' +
+      '<div class="menu-columns">' +
+        '<fieldset class="group">' +
+          '<legend>Vocabulary</legend>' +
+          '<div class="group-panel">' +
+            '<button type="button" class="menu-btn" data-go="vocab" data-vocab="multimedia">Multimedia Vocabulary</button>' +
+            '<button type="button" class="menu-btn" data-go="vocab" data-vocab="exam">TOEFL, GRE, SAT, IELTS</button>' +
+            '<button type="button" class="menu-btn" data-go="grammar">Structural Grammar</button>' +
+            '<button type="button" class="menu-btn" data-go="quiz" data-quiz="ant">Antonyms Quiz</button>' +
+            '<button type="button" class="menu-btn" data-go="quiz" data-quiz="syn">Synonyms Test</button>' +
+            '<button type="button" class="menu-btn" data-go="quiz" data-quiz="vocab">Vocabulary Test</button>' +
+          '</div>' +
+        '</fieldset>' +
+        '<fieldset class="group">' +
+          '<legend>Dictionary</legend>' +
+          '<div class="group-panel">' +
+            '<button type="button" class="menu-btn" data-go="dictionary" data-mode="e2b">English to Bengali</button>' +
+            '<button type="button" class="menu-btn" data-go="dictionary" data-mode="b2e">Bengali to English</button>' +
+            '<button type="button" class="menu-btn" data-go="dictionary" data-mode="e2e">English to English</button>' +
+            '<button type="button" class="menu-btn" data-go="dictionary" data-mode="saved">Saved Words</button>' +
+            '<button type="button" class="menu-btn" data-go="help">Help</button>' +
+            '<button type="button" class="menu-btn" data-go="about">About</button>' +
+          '</div>' +
+        '</fieldset>' +
+      '</div>' +
+      '<footer class="menu-footer">' +
+        '<div class="status-strip">' +
+          '<span>' + formatNumber(meta.total) + ' words</span>' +
+          '<span>Version ' + esc(APP_VERSION) + ' · Offline</span>' +
+        '</div>' +
+        '<p class="menu-contact">rahid7us @ yahoo.com</p>' +
+      '</footer>';
+  }
 
-    const words = currentList();
-    const previousScroll = els.wordList.scrollTop;
-    let title = 'Popular words';
-    let sub = 'A good place to begin';
-    let foot = '';
-    let emptyKind = '';
+  // ---------- Dictionary screen ----------
+  function defaultDictStatus(mode) {
+    if (mode === 'b2e') return 'বাংলা অর্থ দিয়ে খুঁজুন।';
+    if (mode === 'saved') return 'Saved words stay on this device.';
+    return 'Ready. Type a word or tap a word from the list.';
+  }
 
+  function initDictionary(mode) {
+    const D = state.dict;
+    D.mode = MODES[mode] ? mode : 'e2b';
+    D.query = '';
+    D.results = [];
+    D.selected = null;
+    D.browseLetter = 'a';
+    D.browseLimit = BROWSE_STEP;
+    D.status = defaultDictStatus(D.mode);
+    if (D.mode === 'saved') D.selected = savedWords[0] || null;
+  }
+
+  function currentDictWords() {
+    const D = state.dict;
+    const q = normalize(D.query);
+    if (D.mode === 'b2e') return q ? D.results : [];
+    if (D.mode === 'saved') {
+      let list = savedWords.slice();
+      if (q) list = list.filter((key) => key.startsWith(q) || key.includes(q));
+      return list;
+    }
+    if (q) return D.results;
+    return browseSlice(fullKeysSorted, D.browseLetter, D.browseLimit);
+  }
+
+  function describeDictList(words) {
+    const D = state.dict;
+    const q = normalize(D.query);
+    if (D.mode === 'saved') {
+      if (q) return words.length + ' of ' + savedWords.length + ' saved';
+      return savedWords.length + (savedWords.length === 1 ? ' saved word' : ' saved words');
+    }
+    if (D.mode === 'b2e') {
+      if (!q) return 'Search ' + formatNumber(meta.full) + ' full entries';
+      return words.length >= SEARCH_LIMIT ? 'Top ' + SEARCH_LIMIT + ' matches' : formatNumber(words.length) + (words.length === 1 ? ' match' : ' matches');
+    }
     if (q) {
-      title = 'Search results';
-      sub = words.length ? 'For “' + truncate(state.query.trim(), 28) + '”' : 'Nothing matched';
-      foot = words.length >= SEARCH_LIMIT ? 'Showing the top ' + SEARCH_LIMIT + ' matches' : '';
-      if (!words.length) emptyKind = 'search';
-    } else if (state.view === 'discover') {
-      foot = formatNumber(meta.total) + ' words available offline';
-    } else if (state.view === 'saved') {
-      title = 'Saved words';
-      sub = words.length ? 'Kept close for later' : 'Your personal collection';
-      foot = words.length ? formatNumber(words.length) + (words.length === 1 ? ' saved word' : ' saved words') : '';
-      if (!words.length) emptyKind = 'saved';
-    } else if (state.view === 'recent') {
-      title = 'Recent words';
-      sub = words.length ? 'Your latest lookups' : 'Your word trail';
-      foot = words.length ? 'Last ' + formatNumber(words.length) + ' words' : '';
-      if (!words.length) emptyKind = 'recent';
+      const matchText = words.length >= SEARCH_LIMIT ? 'Top ' + SEARCH_LIMIT + ' matches' : formatNumber(words.length) + (words.length === 1 ? ' match' : ' matches');
+      return D.mode === 'e2e' ? matchText + ' · full entries' : matchText;
     }
+    return D.browseLetter.toUpperCase() + ': ' + formatNumber(countLetter(fullKeysSorted, D.browseLetter)) + ' full entries';
+  }
 
-    els.listTitle.textContent = title;
-    els.listSub.textContent = sub;
-    els.listFoot.textContent = foot;
-    if (els.shuffleBtn) els.shuffleBtn.hidden = !(state.view === 'discover' && !q);
+  function renderDictionaryShell() {
+    const D = state.dict;
+    const info = MODES[D.mode];
+    const letters = LETTERS.map((letter) => '<option value="' + letter + '">' + letter.toUpperCase() + '</option>').join('');
+    const labelClass = 'dict-search-label' + (D.mode === 'b2e' ? ' dict-search-label--bn' : '');
+    return '' +
+      '<div class="dict-masthead">' +
+        '<div class="dict-title-bn" lang="bn">রাহিদ ডিজিটাল ডিকশনারী</div>' +
+        '<div class="dict-title-sub" lang="bn">' + esc(info.bnTitle) + '</div>' +
+      '</div>' +
+      '<div class="dict-search-row">' +
+        '<div class="dict-search-top">' +
+          '<label class="' + labelClass + '" for="dictInput"' + (D.mode === 'b2e' ? ' lang="bn"' : '') + '>' + esc(info.label) + '</label>' +
+          '<span class="dict-meta" id="dictMeta"></span>' +
+        '</div>' +
+        '<div class="retro-input-wrap">' +
+          '<input id="dictInput" type="text" value="" placeholder="' + esc(info.placeholder) + '" lang="' + info.lang + '" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="' + esc(info.label) + '">' +
+          '<button class="input-clear" id="dictClear" type="button" aria-label="Clear search" hidden>×</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dict-grid">' +
+        '<section class="dict-pane" aria-label="Word list">' +
+          '<div class="pane-head">' +
+            '<span class="pane-title">WORD LIST</span>' +
+            '<label class="browse-wrap" id="dictBrowseWrap">BROWSE <select id="dictBrowse" aria-label="Browse words by first letter">' + letters + '</select></label>' +
+          '</div>' +
+          '<div class="word-list" id="wordList" role="listbox" aria-label="Word list"></div>' +
+        '</section>' +
+        '<section class="dict-pane" aria-label="Meaning">' +
+          '<div class="pane-head"><span class="pane-title pane-title--bn" lang="bn">উচ্চারণ ও বাংলা অর্থ</span></div>' +
+          '<div class="meaning-paper" id="meaningBox"></div>' +
+        '</section>' +
+      '</div>' +
+      '<div class="control-panel">' +
+        '<div class="control-title">CONTROL</div>' +
+        '<div class="control-buttons">' +
+          '<button type="button" class="ctrl-btn ctrl-sound" data-dict-action="sound">SOUND</button>' +
+          '<button type="button" class="ctrl-btn ctrl-save" id="dictSaveBtn" data-dict-action="save">SAVE</button>' +
+          '<button type="button" class="ctrl-btn ctrl-copy" data-dict-action="copy">COPY</button>' +
+          '<button type="button" class="ctrl-btn ctrl-about" data-dict-action="about">ABOUT</button>' +
+          '<button type="button" class="ctrl-btn ctrl-help" data-dict-action="help">HELP</button>' +
+          '<button type="button" class="ctrl-btn ctrl-menu" data-dict-action="menu">MENU</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="dict-status" id="dictStatus" role="status" aria-live="polite"></div>' +
+      '<div class="learn-banner" aria-hidden="true"><span class="lb-blue">LEARN</span><span class="lb-tan">DISCOVER</span><span class="lb-red">EXCEL</span></div>';
+  }
 
+  function renderDictListHtml(words) {
+    const D = state.dict;
+    if (D.mode === 'saved' && !savedWords.length) {
+      return '<div class="list-note">No saved words yet.<br>Open a word and press SAVE.</div>';
+    }
     if (!words.length) {
-      els.wordList.innerHTML = listEmptyHtml(emptyKind);
+      if (D.mode === 'b2e') {
+        return '<div class="list-note">বাংলা অর্থ দিয়ে খুঁজুন।<br>Type a Bengali word above.</div>';
+      }
+      if (normalize(D.query)) {
+        return '<div class="list-note">No match for “' + esc(truncate(D.query.trim(), 26)) + '”.</div>';
+      }
+      if (D.mode === 'saved') {
+        return '<div class="list-note">No saved words match that filter.</div>';
+      }
+      return '<div class="list-note">No words here.</div>';
+    }
+
+    let html = words.map((key) => {
+      const item = lookup(key);
+      if (!item) return '';
+      const isSelected = key === D.selected;
+      const savedMark = savedWords.includes(key) ? '<span class="wi-mark" title="Saved">*</span>' : '';
+      if (D.mode === 'b2e') {
+        return '<button type="button" class="word-item word-item--bn' + (isSelected ? ' is-selected' : '') + '" data-word="' + esc(key) + '" role="option" aria-selected="' + (isSelected ? 'true' : 'false') + '">' +
+          '<span class="wi-en">' + esc(item.word) + '</span>' +
+          '<span class="wi-bn" lang="bn">' + esc(item.bn[0] || '') + '</span>' +
+        '</button>';
+      }
+      return '<button type="button" class="word-item' + (isSelected ? ' is-selected' : '') + '" data-word="' + esc(key) + '" role="option" aria-selected="' + (isSelected ? 'true' : 'false') + '">' +
+        '<span class="wi-en">' + esc(item.word) + '</span>' + savedMark +
+      '</button>';
+    }).join('');
+
+    if (!normalize(D.query) && (D.mode === 'e2b' || D.mode === 'e2e')) {
+      if (countLetter(fullKeysSorted, D.browseLetter) > D.browseLimit) {
+        html += '<button type="button" class="word-more" data-dict-more="1">SHOW MORE WORDS...</button>';
+      }
+    }
+    return html;
+  }
+
+  function quickLinksHtml(words, extraClass) {
+    return '<div class="quick-links">' + words.map((word) =>
+      '<button type="button" class="quick-link' + (extraClass ? ' ' + extraClass : '') + '" data-suggest="' + esc(word) + '">' + esc(word) + '</button>'
+    ).join('') + '</div>';
+  }
+
+  function renderDictPlaceholder() {
+    const D = state.dict;
+    const q = normalize(D.query);
+    if (D.mode === 'b2e') {
+      if (!q) {
+        return '<div class="paper-hint">' +
+          '<p><strong lang="bn">বাংলা শব্দ বা অর্থ লিখুন</strong></p>' +
+          '<p>Type a Bengali word or meaning above to find the English word. Search covers the full dictionary entries.</p>' +
+          '<p>Try one of these:</p>' +
+          quickLinksHtml(['বিড়াল', 'সুন্দর', 'ভালো', 'বই'], 'quick-link--bn') +
+        '</div>';
+      }
+      return '<div class="paper-hint">' +
+        '<div class="paper-word">No match for “' + esc(truncate(D.query.trim(), 26)) + '”</div>' +
+        '<p>Check the Bengali spelling or try a shorter word.</p>' +
+        quickLinksHtml(['বিড়াল', 'সুন্দর', 'ভালো'], 'quick-link--bn') +
+      '</div>';
+    }
+    if (D.mode === 'saved') {
+      if (savedWords.length) {
+        return '<div class="paper-hint"><div class="paper-word">No matching saved word</div><p>Tap a word in the list or clear the filter.</p></div>';
+      }
+      return '<div class="paper-hint">' +
+        '<div class="paper-word">No saved words yet</div>' +
+        '<p>Open any word and press SAVE to keep it here. Saved words stay on this device.</p>' +
+        '<div class="quick-links"><button type="button" class="quick-link" data-go="dictionary" data-mode="e2b">OPEN ENGLISH TO BENGALI</button></div>' +
+      '</div>';
+    }
+    if (q) {
+      return '<div class="paper-hint">' +
+        '<div class="paper-word">No word found for “' + esc(truncate(D.query.trim(), 28)) + '”</div>' +
+        '<p>Check the spelling or try a shorter word.</p>' +
+        quickLinksHtml(['cat', 'book', 'love', 'dream']) +
+      '</div>';
+    }
+    return '<div class="paper-hint">' +
+      '<div class="paper-word">Type a word above</div>' +
+      '<p>Search ' + formatNumber(meta.total) + ' English words offline, or pick a word from the WORD LIST. Press SOUND to hear it.</p>' +
+      quickLinksHtml(['cat', 'book', 'love', 'dream']) +
+    '</div>';
+  }
+
+  function renderRelations(item, clickable) {
+    if (!item.syn.length && !item.ant.length) return '';
+    let html = '<div class="paper-section"><div class="paper-block-title">RELATED WORDS</div>';
+    const groups = [
+      ['Synonyms', item.syn],
+      ['Antonyms', item.ant]
+    ];
+    for (const [label, list] of groups) {
+      if (!list.length) continue;
+      const shown = list.slice(0, 8);
+      const moreCount = list.length - shown.length;
+      html += '<div class="rel-group"><span class="rel-title">' + label + ':</span>';
+      html += shown.map((word) => {
+        const key = normalize(word);
+        const canJump = clickable && !!lookup(key);
+        if (canJump) {
+          return '<button type="button" class="rel-chip" data-jump="' + esc(key) + '">' + esc(word) + '</button>';
+        }
+        return '<span class="rel-chip">' + esc(word) + '</span>';
+      }).join('');
+      if (moreCount > 0) html += '<span class="rel-more">+' + formatNumber(moreCount) + ' more</span>';
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function renderDictEntry(item) {
+    const D = state.dict;
+    const isSaved = savedWords.includes(item.key);
+    const badge = item.rich ? (item.curated ? 'Hand-checked entry' : 'Full entry') : 'Extended glossary';
+    let html = '<div class="paper-top"><span class="paper-badge">' + badge + '</span>' + (isSaved ? '<span class="paper-badge paper-badge--saved">Saved</span>' : '') + '</div>';
+    html += '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
+
+    let bnHtml = '';
+    if (item.bn.length) {
+      bnHtml += '<div class="paper-bn" lang="bn">' + esc(item.bn[0]) + '</div>';
+      if (item.bn.length > 1) {
+        bnHtml += '<div class="paper-bn-more" lang="bn">' + item.bn.slice(1, 6).map((m) => esc(m)).join(' · ') + '</div>';
+      }
+    }
+
+    let defsHtml = '';
+    if (item.def.length) {
+      defsHtml = '<div class="paper-section"><div class="paper-block-title">' + (item.def.length > 1 ? 'ENGLISH DEFINITIONS' : 'ENGLISH DEFINITION') + '</div>' +
+        '<ol class="paper-defs">' + item.def.slice(0, 3).map((definition) => '<li>' + esc(definition) + '</li>').join('') + '</ol>';
+      if (item.def.length > 3) {
+        const extra = item.def.length - 3;
+        defsHtml += '<p class="paper-more-note">...and ' + formatNumber(extra) + ' more sense' + (extra === 1 ? '' : 's') + '.</p>';
+      }
+      defsHtml += '</div>';
+    }
+
+    if (D.mode === 'e2e') {
+      html += defsHtml;
+      if (bnHtml) html += '<div class="paper-section"><div class="paper-block-title">BENGALI MEANING</div>' + bnHtml + '</div>';
     } else {
-      els.wordList.innerHTML = words.map((word) => wordItemHtml(word)).join('');
-    }
-    els.wordList.scrollTop = options && options.keepListScroll ? previousScroll : 0;
-  }
-
-  // ---------- Rendering: detail pieces ----------
-  function emptyArt() {
-    return '<svg class="empty-art" viewBox="0 0 180 130" fill="none" aria-hidden="true">' +
-      '<ellipse cx="90" cy="116" rx="66" ry="8" fill="var(--line)" opacity=".55"/>' +
-      '<circle cx="142" cy="28" r="18" fill="var(--accent-soft)"/>' +
-      '<circle cx="142" cy="28" r="8" fill="var(--accent)" opacity=".8"/>' +
-      '<path d="M25 56c20-8 41-8 62 1v50c-21-9-42-9-62-1V56z" fill="var(--mint)" stroke="var(--meanings)" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M87 57c21-9 42-9 62-1v50c-20-8-41-8-62 1V57z" fill="var(--surface-2)" stroke="var(--meanings)" stroke-width="2.5" stroke-linejoin="round"/>' +
-      '<path d="M87 57v50" stroke="var(--meanings)" stroke-width="2.5"/>' +
-      '<path d="M40 70c10-3 20-2 30 2M40 81c10-3 20-2 30 2M40 92c10-3 20-2 30 2" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" opacity=".7"/>' +
-      '<path d="M104 70c10-4 20-5 30-2M104 81c10-4 20-5 30-2" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" opacity=".7"/>' +
-      '<circle cx="120" cy="92" r="12" fill="var(--surface)" stroke="var(--meanings)" stroke-width="2.5"/>' +
-      '<path d="m129 101 10 10" stroke="var(--meanings)" stroke-width="3" stroke-linecap="round"/>' +
-      '<path d="M120 87v10M115 92h10" stroke="var(--accent)" stroke-width="2" stroke-linecap="round"/>' +
-      '</svg>';
-  }
-
-  function renderNoResults() {
-    return '<div class="empty">' + emptyArt() +
-      '<h2>No word found for “<span>' + escapeHtml(truncate(state.query.trim(), 36)) + '</span>”</h2>' +
-      '<p>Check the spelling, try a shorter word, or begin with one of these.</p>' +
-      '<div class="empty-actions">' + suggestionsHtml() + '</div>' +
-      '</div>';
-  }
-
-  function renderEmptyDetail(kind) {
-    if (kind === 'saved') {
-      return '<div class="empty">' + emptyArt() +
-        '<h2>Your saved words will live here.</h2>' +
-        '<p>Tap the bookmark icon on any word and it will be waiting for you in Saved. Your collection stays on this device.</p>' +
-        '<div class="empty-actions"><button class="primary-btn" type="button" data-view="discover">' + icon('compass') + 'Discover words</button></div>' +
-        '</div>';
-    }
-    if (kind === 'recent') {
-      return '<div class="empty">' + emptyArt() +
-        '<h2>Your word trail starts here.</h2>' +
-        '<p>Every word you open is kept in Recent so you can return to it. Nothing leaves this device.</p>' +
-        '<div class="empty-actions"><button class="primary-btn" type="button" data-view="discover">' + icon('compass') + 'Find a word</button></div>' +
-        '</div>';
-    }
-    return '<div class="empty">' + emptyArt() +
-      '<h2>Find your next word.</h2>' +
-      '<p>Search in English and read the meaning in বাংলা.</p>' +
-      '<div class="empty-actions">' + suggestionsHtml() + '</div>' +
-      '</div>';
-  }
-
-  function relationChip(text, kind) {
-    const key = normalize(text);
-    const exists = !!lookup(key);
-    const cls = 'chip' + (kind === 'ant' ? ' chip--ant' : '');
-    if (exists) {
-      return '<button class="' + cls + '" type="button" data-jump="' + escapeHtml(key) + '">' + escapeHtml(text) + '<span class="chip-arrow" aria-hidden="true">↗</span></button>';
-    }
-    return '<span class="' + cls + '">' + escapeHtml(text) + '</span>';
-  }
-
-  function renderEntry(rawKey) {
-    const item = lookup(rawKey);
-    if (!item) return renderNoResults();
-
-    const key = item.key;
-    const q = normalize(state.query);
-    const isWotd = state.view === 'discover' && !q && key === WORD_OF_DAY;
-    const isSaved = savedWords.includes(key);
-
-    const badges = [];
-    if (isWotd) {
-      badges.push('<span class="badge badge--accent">' + icon('sparkles') + 'Word of the day</span>');
-    }
-    badges.push('<span class="badge">' + (item.rich ? (item.curated ? 'Hand-checked entry' : 'Full entry') : 'Extended glossary') + '</span>');
-
-    const savedLabel = isSaved ? 'Remove from saved' : 'Save word';
-    const speakButton = SPEECH_OK
-      ? '<button class="icon-btn" type="button" data-action="speak" aria-label="Listen to ' + escapeHtml(item.word) + '" title="Listen">' + icon('speaker') + '</button>'
-      : '';
-    const actions = speakButton +
-      '<button class="icon-btn save-btn' + (isSaved ? ' is-saved' : '') + '" type="button" data-action="save" aria-label="' + savedLabel + '" aria-pressed="' + (isSaved ? 'true' : 'false') + '" title="' + savedLabel + '">' + icon('bookmark') + '</button>' +
-      '<button class="icon-btn" type="button" data-action="copy" aria-label="Copy word and Bengali meaning" title="Copy">' + icon('copy') + '</button>';
-
-    const bn = item.bn || [];
-    const defs = item.def || [];
-    const synonyms = item.syn || [];
-    const antonyms = item.ant || [];
-    const sections = [];
-    let sectionNumber = 1;
-
-    // 01 — Bengali meanings
-    let meaningsBody = '';
-    if (bn.length) {
-      meaningsBody = '<div class="meaning-primary" lang="bn"><span class="highlight">' + escapeHtml(bn[0]) + '</span></div>';
-      if (bn.length > 1) {
-        meaningsBody += '<div class="meaning-more" lang="bn">' + bn.slice(1).map((meaning) =>
-          '<span class="meaning-chip">' + escapeHtml(meaning) + '</span>'
-        ).join('') + '</div>';
-      }
-    }
-    sections.push(
-      '<section class="section">' +
-        '<div class="section-label"><span class="label-index">' + String(sectionNumber++).padStart(2, '0') + '</span><h3 lang="bn">বাংলা অর্থ</h3><span class="label-en">Bengali meaning</span></div>' +
-        meaningsBody +
-      '</section>'
-    );
-
-    // 02 — English definitions
-    if (defs.length) {
-      sections.push(
-        '<section class="section">' +
-          '<div class="section-label"><span class="label-index">' + String(sectionNumber++).padStart(2, '0') + '</span><h3>English definition</h3><span class="label-en">' + (defs.length === 1 ? '1 sense' : defs.length + ' senses') + '</span></div>' +
-          '<ol class="defs">' + defs.map((definition) => '<li>' + escapeHtml(definition) + '</li>').join('') + '</ol>' +
-        '</section>'
-      );
+      html += bnHtml;
+      html += defsHtml;
     }
 
-    // 03 — Related words
-    if (synonyms.length || antonyms.length) {
-      let relationBody = '';
-      if (synonyms.length) {
-        relationBody += '<div class="relation-card"><h4>Synonyms <span lang="bn">সমার্থক শব্দ</span></h4><div class="chips">' +
-          synonyms.map((word) => relationChip(word, 'syn')).join('') + '</div></div>';
-      }
-      if (antonyms.length) {
-        relationBody += '<div class="relation-card"><h4>Antonyms <span lang="bn">বিপরীত শব্দ</span></h4><div class="chips">' +
-          antonyms.map((word) => relationChip(word, 'ant')).join('') + '</div></div>';
-      }
-      sections.push(
-        '<section class="section">' +
-          '<div class="section-label"><span class="label-index">' + String(sectionNumber++).padStart(2, '0') + '</span><h3>Related words</h3><span class="label-en">Word relations</span></div>' +
-          '<div class="relation-grid">' + relationBody + '</div>' +
-        '</section>'
-      );
+    const canJump = D.mode === 'e2b' || (D.mode === 'e2e' && fullMap.has(item.key));
+    html += renderRelations(item, canJump);
+
+    if (!item.rich) {
+      html += '<p class="paper-note">Extended glossary entry: this word has a Bengali meaning only.</p>';
     }
-
-    const glossaryNote = !item.rich
-      ? '<div class="glossary-note">' +
-          '<span class="note-icon" aria-hidden="true">i</span>' +
-          '<div><strong>Extended glossary entry</strong><p>This word comes from the wider glossary. It includes a Bengali meaning only; detailed English definitions and word relations are not available for it.</p></div>' +
-        '</div>'
-      : '';
-
     const sourceLabel = item.rich
       ? (item.curated ? 'Hand-checked essential' : 'e2b_dictionary (MIT)')
       : 'Word Voyager glossary (CC BY-SA 4.0)';
-
-    return '<div class="detail-inner">' +
-      '<button class="mobile-back" type="button" data-action="back">' + icon('arrow-left') + 'Back to words</button>' +
-      '<div class="detail-top">' +
-        '<div class="detail-badges">' + badges.join('') + '</div>' +
-        '<div class="detail-actions">' + actions + '</div>' +
-      '</div>' +
-      '<div class="hero">' +
-        '<span class="hero-watermark" aria-hidden="true">অ</span>' +
-        '<h2 class="headword' + (item.word.length > 13 ? ' headword--long' : '') + '" lang="en">' + escapeHtml(item.word) + '</h2>' +
-        '<div class="hero-sub">' +
-          '<span class="lang-pill">English</span>' +
-          '<span class="bridge-line" aria-hidden="true"><span></span>' + icon('arrow-right') + '<span></span></span>' +
-          '<span class="lang-pill lang-pill--bn" lang="bn">বাংলা</span>' +
-        '</div>' +
-      '</div>' +
-      glossaryNote +
-      sections.join('') +
-      '<p class="source-note"><span>' + escapeHtml(sourceLabel) + '</span><span class="dot">·</span><span>Rahid English to Bengali dictionary</span></p>' +
-      '<div class="detail-footer-art" aria-hidden="true"></div>' +
-      '</div>';
+    html += '<p class="paper-source">Source: ' + esc(sourceLabel) + ' · Rahid English to Bengali dictionary</p>';
+    return html;
   }
 
-  function sourceLink(name, url) {
-    if (!url) return '<span class="source-head"><strong>' + escapeHtml(name) + '</strong></span>';
-    return '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(name) + icon('external') + '</a>';
+  function renderDictPaper(item) {
+    return item ? renderDictEntry(item) : renderDictPlaceholder();
   }
 
-  function renderAbout() {
-    const stats = [
-      [formatNumber(meta.total), 'words in the offline dictionary'],
-      [formatNumber(meta.full), 'full entries with English definitions'],
-      [formatNumber(meta.extended), 'extended glossary entries'],
-      [formatNumber(meta.curated), 'hand-checked essential words']
-    ];
-    const features = [
-      ['search', '<strong>Search as you type.</strong> Find a word by its first letters, or anywhere inside it.'],
-      ['book-open', '<strong>Read clearly.</strong> Bengali meanings come first, followed by English definitions, synonyms and antonyms.'],
-      ['bookmark', '<strong>Keep favourites.</strong> Save words and return to them in Saved, or pick up your trail in Recent.'],
-      ['copy', '<strong>Copy and listen.</strong> Copy a word with its meaning, or hear the English word spoken by your device.'],
-      ['moon', '<strong>Light or dark.</strong> Switch the theme to suit your eyes, day or night.'],
-      ['shield', '<strong>No account. No internet.</strong> Everything works offline and your saved words stay on this device.']
-    ];
-
-    return '<div class="about-inner">' +
-      '<header class="about-hero">' +
-        '<span class="about-kicker">' + icon('sparkles') + 'About Rahid English to Bengali dictionary</span>' +
-        '<h2 class="about-title">A small bridge between <em>English</em> and <span class="bn" lang="bn">বাংলা</span>.</h2>' +
-        '<p class="about-lead">Rahid English to Bengali dictionary is a fast, offline English–Bengali dictionary. Search ' + formatNumber(meta.total) + ' words, read clear Bengali meanings, save favourites, and keep a recent history — without an account or an internet connection.</p>' +
-      '</header>' +
-      '<div class="stat-grid">' + stats.map((stat) =>
-        '<div class="stat-card"><span class="stat-value">' + stat[0] + '</span><span class="stat-label">' + stat[1] + '</span></div>'
-      ).join('') + '</div>' +
-      '<div class="about-grid">' +
-        '<section class="about-card"><h3>What you can do</h3><ul>' +
-          features.map((feature) => '<li>' + icon(feature[0]) + '<span>' + feature[1] + '</span></li>').join('') +
-        '</ul></section>' +
-        '<section class="about-card"><h3>Sources &amp; thanks</h3>' +
-          '<div class="source"><div class="source-head">' + sourceLink('e2b_dictionary — Towfik Ahmed Razin', 'https://github.com/towfikahmed0/e2b_dictionary') + '<span class="license-tag">MIT</span></div><p>Bengali meanings, English definitions, synonyms and antonyms for the full entries.</p></div>' +
-          '<div class="source"><div class="source-head">' + sourceLink('Word Voyager English–Bengali glossary — Tiyas Banerjee', 'https://www.kaggle.com/datasets/tiyasb/over-315k-english-words-with-bengali-meaning') + '<span class="license-tag">CC BY-SA 4.0</span></div><p>The wider English–Bengali word list that gives the dictionary its breadth.</p></div>' +
-          '<div class="source"><div class="source-head"><strong>Hand-checked essentials — Rahid</strong><span class="license-tag">MIT</span></div><p>Accurate meanings for common short words and function words such as “cat”, “eat”, “in” and “yes”.</p></div>' +
-        '</section>' +
-      '</div>' +
-      '<section class="about-card license-card"><h3>Licenses &amp; attribution</h3>' +
-        '<p class="license-note">The Rahid English to Bengali dictionary app code is released under the <strong>MIT License</strong>. Dictionary data combines e2b_dictionary (MIT) and the Word Voyager English–Bengali glossary (CC BY-SA 4.0); the combined data is shared under <strong>CC BY-SA 4.0</strong>. Hand-checked essentials are by Rahid. License details and attribution are in <strong>LICENSES.md</strong> in the project folder.</p>' +
-      '</section>' +
-      '<div class="about-foot"><span class="bn" lang="bn">একটি শব্দ, একটি সেতু।</span><span>Rahid English to Bengali dictionary ' + escapeHtml(meta.version || '1.0.0') + ' · Made for curious minds</span></div>' +
-      '</div>';
+  function revealSelectedIn(listEl) {
+    if (!listEl) return;
+    const active = listEl.querySelector('.is-selected');
+    if (!active) return;
+    const top = active.offsetTop;
+    const bottom = top + active.offsetHeight;
+    if (top < listEl.scrollTop) listEl.scrollTop = top;
+    else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
   }
 
-  function renderDetail(options) {
-    let html = '';
-    if (state.view === 'about') {
-      html = renderAbout();
-    } else {
-      const q = normalize(state.query);
-      const words = currentList();
-      if (q && !words.length) {
-        html = renderNoResults();
-      } else if (!q && (state.view === 'saved' || state.view === 'recent') && !words.length) {
-        html = renderEmptyDetail(state.view);
-      } else if (state.selected) {
-        html = renderEntry(state.selected);
+  function refreshDictionary(reveal, keepScroll) {
+    if (state.screen !== 'dictionary') return;
+    const D = state.dict;
+    const listEl = document.getElementById('wordList');
+    if (!listEl) return;
+    const words = currentDictWords();
+    const prevScroll = listEl.scrollTop;
+    listEl.innerHTML = renderDictListHtml(words);
+    if (keepScroll) listEl.scrollTop = prevScroll;
+    else listEl.scrollTop = 0;
+    if (reveal) revealSelectedIn(listEl);
+
+    const inputEl = document.getElementById('dictInput');
+    const clearEl = document.getElementById('dictClear');
+    if (clearEl && inputEl) clearEl.hidden = inputEl.value.length === 0;
+
+    const metaEl = document.getElementById('dictMeta');
+    if (metaEl) metaEl.textContent = describeDictList(words);
+
+    const browseWrap = document.getElementById('dictBrowseWrap');
+    const browseSelect = document.getElementById('dictBrowse');
+    if (browseWrap) {
+      const showBrowse = MODES[D.mode].browse && !normalize(D.query);
+      browseWrap.hidden = !showBrowse;
+      if (showBrowse && browseSelect) browseSelect.value = D.browseLetter;
+    }
+
+    const paperEl = document.getElementById('meaningBox');
+    if (paperEl) {
+      const item = D.selected ? lookup(D.selected) : null;
+      paperEl.innerHTML = renderDictPaper(item);
+      paperEl.scrollTop = 0;
+    }
+
+    const statusEl = document.getElementById('dictStatus');
+    if (statusEl) statusEl.textContent = D.status;
+
+    const saveBtn = document.getElementById('dictSaveBtn');
+    if (saveBtn) {
+      const isSaved = !!D.selected && savedWords.includes(D.selected);
+      saveBtn.textContent = isSaved ? 'SAVED' : 'SAVE';
+      saveBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    }
+  }
+
+  function setDictStatus(message) {
+    state.dict.status = message;
+    const el = document.getElementById('dictStatus');
+    if (el) el.textContent = message;
+  }
+
+  function handleDictInput(value) {
+    const D = state.dict;
+    D.query = value;
+    const q = normalize(value);
+    D.results = [];
+    if (D.mode === 'b2e') {
+      D.results = q ? reverseSearch(value) : [];
+      D.selected = D.results[0] || null;
+      D.status = !q ? defaultDictStatus('b2e') : (D.results.length ? D.results.length + (D.results.length === 1 ? ' match' : ' matches') + '. Tap a word to read it.' : 'কোনো মিল পাওয়া যায়নি।');
+    } else if (D.mode === 'saved') {
+      const list = currentDictWords();
+      if (q) {
+        D.selected = list.includes(D.selected) ? D.selected : (list[0] || null);
+        D.status = list.length ? list.length + ' saved word' + (list.length === 1 ? '' : 's') + ' shown.' : 'No saved words match that filter.';
       } else {
-        html = renderEmptyDetail('discover');
+        D.selected = savedWords.includes(D.selected) ? D.selected : (savedWords[0] || null);
+        D.status = defaultDictStatus('saved');
       }
-    }
-    els.detailContent.innerHTML = html;
-    if (!(options && options.keepDetailScroll)) els.detailPanel.scrollTop = 0;
-  }
-
-  function renderAll(options) {
-    const opts = options || {};
-    syncBodyClasses();
-    renderNav();
-    renderHeading();
-    renderSearchChrome();
-    renderList(opts);
-    renderDetail(opts);
-  }
-
-  // ---------- Actions ----------
-  function setView(view) {
-    if (!VIEW_COPY[view]) return;
-    state.view = view;
-    state.query = '';
-    state.results = [];
-    els.searchInput.value = '';
-    state.detailOpen = false;
-    if (view === 'discover') {
-      state.selected = WORD_OF_DAY;
-    } else if (view === 'saved') {
-      state.selected = savedWords.find((word) => lookup(word)) || null;
-    } else if (view === 'recent') {
-      state.selected = recentWords.find((word) => lookup(word)) || null;
     } else {
-      state.selected = null;
+      D.results = q ? searchEnglish(value, D.mode === 'e2e') : [];
+      D.selected = q ? (D.results[0] || null) : null;
+      D.status = !q ? defaultDictStatus(D.mode)
+        : (D.results.length
+          ? (D.results.length >= SEARCH_LIMIT ? 'Top ' + SEARCH_LIMIT + ' matches' : D.results.length + (D.results.length === 1 ? ' match' : ' matches')) + '. Tap a word to open it.'
+          : 'No match found.');
     }
-    renderAll();
-    if (window.scrollY > 0) window.scrollTo(0, 0);
-    if (document.activeElement === els.searchInput) els.searchInput.blur();
+    refreshDictionary(false, false);
   }
 
-  function handleInput() {
-    const raw = els.searchInput.value;
-    state.query = raw;
-    const q = normalize(raw);
-    if (q && state.view !== 'discover') state.view = 'discover';
-    if (q) {
-      state.results = searchWords(q);
-      state.selected = state.results[0] || null;
-      state.detailOpen = false;
-    } else {
-      state.results = [];
-      state.detailOpen = false;
-      if (state.view === 'discover') state.selected = WORD_OF_DAY;
-    }
-    renderAll({ keepListScroll: false, keepDetailScroll: false });
-  }
-
-  function submitSearch(word) {
-    els.searchInput.value = word;
-    handleInput();
-    if (isMobile()) els.searchInput.blur();
-  }
-
-  function clearSearch() {
-    els.searchInput.value = '';
-    state.query = '';
-    state.results = [];
-    state.detailOpen = false;
-    if (state.view === 'discover') state.selected = WORD_OF_DAY;
-    else if (state.view === 'saved' || state.view === 'recent') {
-      const words = currentList();
-      state.selected = words[0] || null;
-    }
-    renderAll({ keepListScroll: false, keepDetailScroll: false });
-    els.searchInput.focus();
-  }
-
-  function selectWord(rawKey) {
-    const key = normalize(rawKey);
-    const item = lookup(key);
-    if (!item) {
-      showToast('That word is not in the dictionary.');
-      return;
-    }
-    if (isMobile() && !state.detailOpen) state.listScrollPos = window.scrollY;
-    state.selected = key;
-    addRecent(key);
-    if (state.view === 'about') state.view = 'discover';
-    state.detailOpen = true;
-    renderAll({ keepListScroll: true, keepDetailScroll: false });
-    if (isMobile()) window.scrollTo(0, 0);
-  }
-
-  function goBack() {
-    if (!state.detailOpen) return;
-    state.detailOpen = false;
-    const words = currentList();
-    if (!words.includes(state.selected)) state.selected = words[0] || null;
-    renderAll({ keepListScroll: true, keepDetailScroll: false });
-    const top = state.listScrollPos || 0;
-    window.scrollTo(0, top);
-  }
-
-  function jumpToWord(rawKey) {
-    const key = normalize(rawKey);
-    if (!lookup(key)) {
-      showToast('That word is not in the dictionary.');
-      return;
-    }
-    const wasOpen = state.detailOpen;
-    if (isMobile() && !wasOpen) state.listScrollPos = window.scrollY;
-    state.view = 'discover';
-    state.query = key;
-    state.results = searchWords(key);
-    state.selected = key;
-    addRecent(key);
-    state.detailOpen = true;
-    els.searchInput.value = key;
-    renderAll({ keepListScroll: false, keepDetailScroll: false });
-    if (isMobile()) window.scrollTo(0, 0);
-  }
-
-  function toggleSaved(rawKey) {
-    const key = normalize(rawKey);
+  function selectDictWord(key) {
     const item = lookup(key);
     if (!item) return;
-    const index = savedWords.indexOf(key);
+    const D = state.dict;
+    D.selected = item.key;
+    D.status = 'Selected “' + truncate(item.word, 26) + '”.';
+    refreshDictionary(true, true);
+  }
+
+  function submitDictQuery(word) {
+    const D = state.dict;
+    const inputEl = document.getElementById('dictInput');
+    if (inputEl) inputEl.value = word;
+    D.query = word;
+    const q = normalize(word);
+    if (D.mode === 'b2e') {
+      D.results = q ? reverseSearch(word) : [];
+      D.selected = D.results[0] || null;
+    } else if (D.mode === 'saved') {
+      const list = currentDictWords();
+      D.selected = list[0] || null;
+    } else {
+      D.results = q ? searchEnglish(word, D.mode === 'e2e') : [];
+      D.selected = D.results[0] || null;
+    }
+    const item = D.selected ? lookup(D.selected) : null;
+    D.status = item ? 'Selected “' + truncate(item.word, 26) + '”.' : 'No match found.';
+    refreshDictionary(true, false);
+  }
+
+  function clearDictSearch() {
+    const inputEl = document.getElementById('dictInput');
+    if (inputEl) {
+      inputEl.value = '';
+      handleDictInput('');
+      inputEl.focus();
+    }
+  }
+
+  function jumpToWord(rawWord) {
+    const D = state.dict;
+    if (D.mode !== 'e2b' && D.mode !== 'e2e') return;
+    const key = normalize(rawWord);
+    const item = lookup(key);
+    if (!item) return;
+    if (D.mode === 'e2e' && !fullMap.has(key)) return;
+    const inputEl = document.getElementById('dictInput');
+    if (inputEl) inputEl.value = item.word;
+    D.query = item.word;
+    D.results = searchEnglish(item.word, D.mode === 'e2e');
+    D.selected = key;
+    D.status = 'Selected “' + truncate(item.word, 26) + '”.';
+    refreshDictionary(true, false);
+  }
+
+  function moveDictSelection(delta) {
+    const D = state.dict;
+    const words = currentDictWords();
+    if (!words.length) return;
+    const current = words.indexOf(D.selected);
+    const next = current === -1
+      ? (delta > 0 ? 0 : words.length - 1)
+      : (current + delta + words.length) % words.length;
+    D.selected = words[next];
+    D.status = 'Selected “' + truncate(lookup(words[next]).word, 26) + '”.';
+    refreshDictionary(true, true);
+  }
+
+  function toggleSavedKey(key) {
+    const item = lookup(key);
+    if (!item) return null;
+    const index = savedWords.indexOf(item.key);
     let added = false;
     if (index !== -1) {
       savedWords.splice(index, 1);
     } else {
-      savedWords.unshift(key);
+      savedWords.unshift(item.key);
       added = true;
     }
-    persist(STORE.saved, savedWords);
-
-    if (state.view === 'saved' && !added && !(isMobile() && state.detailOpen)) {
-      const words = currentList();
-      if (!words.includes(state.selected)) state.selected = words[0] || null;
-      if (!state.selected) state.detailOpen = false;
-    }
-
-    renderAll({ keepListScroll: true, keepDetailScroll: true });
-    showToast(added
-      ? 'Saved “' + truncate(item.word, 24) + '” to your collection.'
-      : 'Removed “' + truncate(item.word, 24) + '” from saved.');
+    persistSaved();
+    return { added, item };
   }
 
-  function copyCurrent() {
-    const item = state.selected ? lookup(state.selected) : null;
-    if (!item) return;
-    const text = item.word + ' — ' + item.bn.join(', ');
-    const done = () => showToast('Copied “' + truncate(item.word, 24) + '” with its Bengali meaning.');
+  function copyText(text, callback) {
+    const done = (ok) => callback(!!ok);
     const fallback = () => {
       try {
         const area = document.createElement('textarea');
@@ -844,127 +860,908 @@
         area.select();
         const ok = document.execCommand('copy');
         area.remove();
-        if (ok) done();
-        else showToast('Could not copy automatically. Select the text and copy it.');
+        done(ok);
       } catch (error) {
-        showToast('Could not copy automatically. Select the text and copy it.');
+        done(false);
       }
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done).catch(fallback);
+      navigator.clipboard.writeText(text).then(() => done(true)).catch(fallback);
     } else {
       fallback();
     }
   }
 
-  function speakCurrent() {
-    const item = state.selected ? lookup(state.selected) : null;
-    if (!item) return;
-    if (!SPEECH_OK) {
-      showToast('Speech is not available on this device.');
+  function speakWord(word) {
+    const clean = String(word || '').trim();
+    if (!clean) return false;
+    const nativeTts = window.RahidTTS;
+    if (nativeTts && typeof nativeTts.speak === 'function') {
+      try {
+        nativeTts.speak(clean);
+        return true;
+      } catch (error) {
+        /* Fall through to Web Speech if the native bridge is unavailable. */
+      }
+    }
+    if (SPEECH_OK) {
+      try {
+        window.speechSynthesis.cancel();
+        const utterance = new window.SpeechSynthesisUtterance(clean);
+        utterance.lang = 'en-US';
+        utterance.rate = 0.9;
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const voice = voices.find((entry) => /^en[-_]/i.test(entry.lang || ''));
+        if (voice) utterance.voice = voice;
+        window.speechSynthesis.speak(utterance);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  function dictionaryAction(action) {
+    if (action === 'about') {
+      go('about', {}, 'push');
       return;
     }
-    try {
-      window.speechSynthesis.cancel();
-      const utterance = new window.SpeechSynthesisUtterance(item.word);
-      utterance.lang = 'en-US';
-      utterance.rate = 0.88;
-      const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
-      const voice = voices.find((entry) => /^en[-_]/i.test(entry.lang || ''));
-      if (voice) utterance.voice = voice;
-      window.speechSynthesis.speak(utterance);
-    } catch (error) {
-      showToast('Speech is not available on this device.');
+    if (action === 'help') {
+      showHelp();
+      return;
+    }
+    if (action === 'menu') {
+      go('menu', {}, 'replace');
+      return;
+    }
+    const D = state.dict;
+    const item = D.selected ? lookup(D.selected) : null;
+    if (action === 'sound') {
+      if (!item) {
+        setDictStatus('Choose a word first.');
+        return;
+      }
+      const ok = speakWord(item.word);
+      setDictStatus(ok ? 'Speaking “' + truncate(item.word, 26) + '”.' : 'Sound is not available on this device.');
+      return;
+    }
+    if (action === 'copy') {
+      if (!item) {
+        setDictStatus('Choose a word first.');
+        return;
+      }
+      const text = item.word + ' — ' + item.bn.join(', ');
+      copyText(text, (ok) => {
+        D.status = ok ? 'Copied “' + truncate(item.word, 26) + '” with its Bengali meaning.' : 'Could not copy automatically.';
+        setDictStatus(D.status);
+      });
+      return;
+    }
+    if (action === 'save') {
+      if (!item) {
+        setDictStatus('Choose a word first.');
+        return;
+      }
+      const result = toggleSavedKey(item.key);
+      if (!result) return;
+      if (D.mode === 'saved' && !result.added) {
+        const list = currentDictWords();
+        if (!D.selected || !list.includes(D.selected)) D.selected = list[0] || null;
+      }
+      D.status = result.added
+        ? 'Saved “' + truncate(item.word, 26) + '” on this device.'
+        : 'Removed “' + truncate(item.word, 26) + '” from saved words.';
+      refreshDictionary(true, true);
     }
   }
 
-  function shuffleWord() {
-    state.view = 'discover';
-    state.query = '';
-    state.results = [];
-    els.searchInput.value = '';
-    const pool = WORD_OF_DAY_POOL.length ? WORD_OF_DAY_POOL : POPULAR;
-    if (!pool.length) return;
-    let index = Math.floor(Math.random() * pool.length);
-    if (pool.length > 1 && pool[index] === state.selected) index = (index + 1) % pool.length;
-    const key = pool[index];
-    if (isMobile() && !state.detailOpen) state.listScrollPos = window.scrollY;
-    state.selected = key;
-    addRecent(key);
-    state.detailOpen = true;
-    renderAll({ keepListScroll: false, keepDetailScroll: false });
-    if (isMobile()) window.scrollTo(0, 0);
+  // ---------- Vocabulary word cards ----------
+  function vocabWordsFor(kind, category) {
+    const pool = kind === 'exam' ? EXAM_POOL : (category === 'advanced' ? EXAM_POOL : POPULAR);
+    return pool.filter((word) => lookup(word));
   }
 
-  function handleAction(action) {
-    if (action === 'save') toggleSaved(state.selected);
-    else if (action === 'copy') copyCurrent();
-    else if (action === 'speak') speakCurrent();
-    else if (action === 'back') goBack();
-    else if (action === 'shuffle') shuffleWord();
+  function initVocab(kind) {
+    const V = state.vocab;
+    V.kind = kind === 'exam' ? 'exam' : 'multimedia';
+    V.category = V.kind === 'exam' ? 'advanced' : 'everyday';
+    V.words = vocabWordsFor(V.kind, V.category);
+    V.selected = V.words[0] || null;
+    V.status = V.kind === 'exam' ? 'Advanced words for exam practice.' : 'Tap SOUND to hear the word.';
   }
 
-  function focusSearch() {
-    els.searchInput.focus();
-    els.searchInput.select();
+  function renderVocabShell() {
+    const V = state.vocab;
+    const isExam = V.kind === 'exam';
+    const title = isExam ? 'TOEFL, GRE, SAT, IELTS' : 'Multimedia Vocabulary';
+    const sub = isExam ? 'Advanced English words for exam practice.' : 'Talking word cards for everyday English.';
+    const toolbar = isExam
+      ? '<span class="vocab-count" id="vocabCount"></span>'
+      : '<span class="vocab-count" id="vocabCount"></span><label class="vocab-toolbar">LIST <select id="vocabCategory" aria-label="Vocabulary list"><option value="everyday">Everyday words</option><option value="advanced">Advanced words</option></select></label>';
+    return '' +
+      '<h2 class="retro-banner retro-banner--green">' + esc(title) + '</h2>' +
+      '<p class="retro-sub">' + esc(sub) + '</p>' +
+      '<fieldset class="retro-fieldset">' +
+        '<legend>Word List</legend>' +
+        '<div class="group-panel-gray">' +
+          '<div class="vocab-layout">' +
+            '<div class="list-head-row">' + toolbar + '</div>' +
+            '<div class="word-list" id="vocabList" role="listbox" aria-label="Vocabulary words"></div>' +
+            '<div class="meaning-paper vocab-paper" id="vocabPaper"></div>' +
+          '</div>' +
+        '</div>' +
+      '</fieldset>' +
+      '<div class="control-panel gray-control">' +
+        '<div class="control-title">CONTROL</div>' +
+        '<div class="vocab-controls">' +
+          '<button type="button" class="ctrl-btn ctrl-sound" data-vocab-action="sound">SOUND</button>' +
+          '<button type="button" class="ctrl-btn ctrl-save" data-vocab-action="save">SAVE</button>' +
+          '<button type="button" class="ctrl-btn ctrl-next" data-vocab-action="next">NEXT WORD</button>' +
+          '<button type="button" class="ctrl-btn ctrl-back" data-vocab-action="back">BACK</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="status-line" id="vocabStatus" role="status" aria-live="polite"></div>';
   }
 
-  function moveSelection(delta) {
-    const words = currentList();
-    if (!words.length) return;
-    const currentIndex = words.indexOf(state.selected);
-    const nextIndex = currentIndex === -1
-      ? (delta > 0 ? 0 : words.length - 1)
-      : (currentIndex + delta + words.length) % words.length;
-    state.selected = words[nextIndex];
-    state.detailOpen = false;
-    renderAll({ keepListScroll: true, keepDetailScroll: false });
-    const active = els.wordList.querySelector('.word-item.is-active');
-    if (active && typeof active.scrollIntoView === 'function') {
-      active.scrollIntoView({ block: 'nearest' });
+  function renderVocabListHtml(words) {
+    return words.map((key) => {
+      const item = lookup(key);
+      if (!item) return '';
+      const isSelected = key === state.vocab.selected;
+      const savedMark = savedWords.includes(key) ? '<span class="wi-mark" title="Saved">*</span>' : '';
+      return '<button type="button" class="word-item' + (isSelected ? ' is-selected' : '') + '" data-vocab-word="' + esc(key) + '" role="option" aria-selected="' + (isSelected ? 'true' : 'false') + '">' +
+        '<span class="wi-en">' + esc(item.word) + '</span>' + savedMark +
+      '</button>';
+    }).join('');
+  }
+
+  function renderVocabPaper(item) {
+    if (!item) return '<div class="paper-hint"><p>No word selected.</p></div>';
+    const isSaved = savedWords.includes(item.key);
+    const badge = item.rich ? (item.curated ? 'Hand-checked entry' : 'Full entry') : 'Extended glossary';
+    let html = '<div class="paper-top"><span class="paper-badge">' + badge + '</span>' + (isSaved ? '<span class="paper-badge paper-badge--saved">Saved</span>' : '') + '</div>';
+    html += '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
+    if (item.bn.length) {
+      html += '<div class="paper-bn" lang="bn">' + esc(item.bn[0]) + '</div>';
+      if (item.bn.length > 1) html += '<div class="paper-bn-more" lang="bn">' + item.bn.slice(1, 5).map((m) => esc(m)).join(' · ') + '</div>';
+    }
+    if (item.def.length) {
+      html += '<div class="paper-section"><div class="paper-block-title">ENGLISH DEFINITION</div><ol class="paper-defs">' + item.def.slice(0, 2).map((d) => '<li>' + esc(d) + '</li>').join('') + '</ol></div>';
+    }
+    if (!item.rich) html += '<p class="paper-note">Extended glossary entry: Bengali meaning only.</p>';
+    html += '<p class="paper-source">Source: ' + esc(item.rich ? 'e2b_dictionary (MIT) / hand-checked' : 'Word Voyager glossary (CC BY-SA 4.0)') + '</p>';
+    return html;
+  }
+
+  function refreshVocab(reveal, keepScroll) {
+    if (state.screen !== 'vocab') return;
+    const V = state.vocab;
+    const listEl = document.getElementById('vocabList');
+    if (!listEl) return;
+    const prevScroll = listEl.scrollTop;
+    listEl.innerHTML = renderVocabListHtml(V.words);
+    if (keepScroll) listEl.scrollTop = prevScroll;
+    else listEl.scrollTop = 0;
+    if (reveal) revealSelectedIn(listEl);
+
+    const item = V.selected ? lookup(V.selected) : null;
+    const paperEl = document.getElementById('vocabPaper');
+    if (paperEl) {
+      paperEl.innerHTML = renderVocabPaper(item);
+      paperEl.scrollTop = 0;
+    }
+    const countEl = document.getElementById('vocabCount');
+    if (countEl) countEl.textContent = V.words.length + ' words';
+    const cat = document.getElementById('vocabCategory');
+    if (cat) cat.value = V.category;
+    const saveBtn = document.querySelector('[data-vocab-action="save"]');
+    if (saveBtn) {
+      const isSaved = !!item && savedWords.includes(item.key);
+      saveBtn.textContent = isSaved ? 'SAVED' : 'SAVE';
+      saveBtn.setAttribute('aria-pressed', isSaved ? 'true' : 'false');
+    }
+    const statusEl = document.getElementById('vocabStatus');
+    if (statusEl) statusEl.textContent = V.status || 'Ready.';
+  }
+
+  function vocabAction(action) {
+    const V = state.vocab;
+    if (action === 'back') {
+      go('menu', {}, 'replace');
+      return;
+    }
+    const item = V.selected ? lookup(V.selected) : null;
+    if (action === 'next') {
+      if (!V.words.length) return;
+      const idx = V.words.indexOf(V.selected);
+      V.selected = V.words[(idx + 1 + V.words.length) % V.words.length];
+      V.status = 'Word ' + ((idx + 1) % V.words.length + 1) + ' of ' + V.words.length + '.';
+      refreshVocab(true, true);
+      return;
+    }
+    if (action === 'sound') {
+      if (!item) return;
+      const ok = speakWord(item.word);
+      V.status = ok ? 'Speaking “' + truncate(item.word, 26) + '”.' : 'Sound is not available on this device.';
+      refreshVocab(false, true);
+      return;
+    }
+    if (action === 'save') {
+      if (!item) return;
+      const result = toggleSavedKey(item.key);
+      if (!result) return;
+      V.status = result.added
+        ? 'Saved “' + truncate(item.word, 26) + '” on this device.'
+        : 'Removed “' + truncate(item.word, 26) + '” from saved words.';
+      refreshVocab(false, true);
+    }
+  }
+
+  // ---------- Grammar guide ----------
+  const GRAMMAR_TOPICS = [
+    {
+      tab: 'Parts of Speech',
+      html: '' +
+        '<h3>Parts of Speech</h3>' +
+        '<p>Every English word has a job in the sentence. Learn these eight jobs first; the rest of grammar becomes easier.</p>' +
+        '<ul>' +
+          '<li><strong>Noun</strong> — a person, place, thing or idea. <span class="example">Dhaka is a busy city.</span></li>' +
+          '<li><strong>Pronoun</strong> — replaces a noun. <span class="example">Rahid reads; he learns.</span></li>' +
+          '<li><strong>Verb</strong> — shows an action or a state. <span class="example">She writes a letter.</span></li>' +
+          '<li><strong>Adjective</strong> — describes a noun. <span class="example">a quiet room</span></li>' +
+          '<li><strong>Adverb</strong> — describes a verb, adjective or another adverb. <span class="example">He speaks slowly.</span></li>' +
+          '<li><strong>Preposition</strong> — shows the relation of a noun or pronoun to another word. <span class="example">The book is on the table.</span></li>' +
+          '<li><strong>Conjunction</strong> — joins words or clauses. <span class="example">tea and bread; I came because you called</span></li>' +
+          '<li><strong>Interjection</strong> — shows a sudden feeling. <span class="example">Oh! What a surprise!</span></li>' +
+        '</ul>'
+    },
+    {
+      tab: 'Sentences',
+      html: '' +
+        '<h3>Sentence Structure</h3>' +
+        '<p>A simple sentence usually follows one of these five patterns.</p>' +
+        '<ul>' +
+          '<li><strong>S + V</strong> — Birds fly.</li>' +
+          '<li><strong>S + V + O</strong> — She reads a book.</li>' +
+          '<li><strong>S + V + C</strong> — The soup is hot.</li>' +
+          '<li><strong>S + V + IO + DO</strong> — Father gave me a pen.</li>' +
+          '<li><strong>S + V + O + C</strong> — They elected him captain.</li>' +
+        '</ul>' +
+        '<h4>Three kinds of sentence</h4>' +
+        '<ul>' +
+          '<li><strong>Simple:</strong> one independent clause. <span class="example">I study English.</span></li>' +
+          '<li><strong>Compound:</strong> two independent clauses joined by and, but or so. <span class="example">I studied hard, so I passed.</span></li>' +
+          '<li><strong>Complex:</strong> one independent clause and one dependent clause. <span class="example">Although it rained, we went out.</span></li>' +
+        '</ul>' +
+        '<p><strong>Tip:</strong> Find the verb first. Then ask “who or what?” to find the subject, and “what?” to find the object.</p>'
+    },
+    {
+      tab: 'Articles',
+      html: '' +
+        '<h3>Articles: a, an, the</h3>' +
+        '<h4>a / an = one of many</h4>' +
+        '<ul>' +
+          '<li>Use <strong>a</strong> before a consonant sound: <span class="example">a book, a university, a one-rupee coin</span></li>' +
+          '<li>Use <strong>an</strong> before a vowel sound: <span class="example">an apple, an hour, an honest man</span></li>' +
+        '</ul>' +
+        '<h4>the = a known or specific thing</h4>' +
+        '<ul>' +
+          '<li>Use <strong>the</strong> when the listener knows which one: <span class="example">the book on my desk</span></li>' +
+          '<li>Use <strong>the</strong> with unique things, rivers, seas, mountain ranges and superlatives: <span class="example">the sun, the Padma, the Himalayas, the best student</span></li>' +
+          '<li>Do not use an article before most proper names, languages or meals: <span class="example">Dhaka, Bengali, breakfast</span></li>' +
+        '</ul>'
+    },
+    {
+      tab: 'Tenses',
+      html: '' +
+        '<h3>Tenses at a Glance</h3>' +
+        '<h4>Present</h4>' +
+        '<ul>' +
+          '<li><strong>Simple:</strong> I write. / He writes.</li>' +
+          '<li><strong>Continuous:</strong> I am writing.</li>' +
+          '<li><strong>Perfect:</strong> I have written.</li>' +
+        '</ul>' +
+        '<h4>Past</h4>' +
+        '<ul>' +
+          '<li><strong>Simple:</strong> I wrote.</li>' +
+          '<li><strong>Continuous:</strong> I was writing.</li>' +
+          '<li><strong>Perfect:</strong> I had written.</li>' +
+        '</ul>' +
+        '<h4>Future</h4>' +
+        '<ul>' +
+          '<li><strong>Simple:</strong> I will write.</li>' +
+          '<li><strong>Continuous:</strong> I will be writing.</li>' +
+          '<li><strong>Perfect:</strong> I will have written.</li>' +
+        '</ul>' +
+        '<p><strong>Tip:</strong> Use the simple tense for facts and habits, the continuous tense for actions in progress, and the perfect tense for actions that connect two times.</p>'
+    },
+    {
+      tab: 'Prepositions',
+      html: '' +
+        '<h3>Prepositions</h3>' +
+        '<h4>Time: in, on, at</h4>' +
+        '<ul>' +
+          '<li><strong>in</strong> — months, years, seasons and parts of the day: <span class="example">in May, in 2026, in winter, in the morning</span></li>' +
+          '<li><strong>on</strong> — days and dates: <span class="example">on Friday, on 21 February</span></li>' +
+          '<li><strong>at</strong> — clock times and exact points: <span class="example">at 7 o’clock, at noon, at the bus stop</span></li>' +
+        '</ul>' +
+        '<h4>Place: in, on, at</h4>' +
+        '<ul>' +
+          '<li><strong>in</strong> — an enclosed space: <span class="example">in the room, in Dhaka</span></li>' +
+          '<li><strong>on</strong> — a surface: <span class="example">on the table, on the wall</span></li>' +
+          '<li><strong>at</strong> — a point or place: <span class="example">at the door, at school</span></li>' +
+        '</ul>' +
+        '<h4>since / for</h4>' +
+        '<ul>' +
+          '<li><strong>since</strong> — a starting point: <span class="example">since 2020, since Monday</span></li>' +
+          '<li><strong>for</strong> — a length of time: <span class="example">for two years, for ten minutes</span></li>' +
+        '</ul>'
+    },
+    {
+      tab: 'Mistakes',
+      html: '' +
+        '<h3>Common Mistakes</h3>' +
+        '<ul>' +
+          '<li><strong>Subject–verb agreement:</strong> He goes. / They go. Use a plural verb with two subjects joined by and: <span class="example">Rina and Mina are here.</span></li>' +
+          '<li><strong>its / it’s:</strong> its = belonging to it; it’s = it is. <span class="example">The cat licked its paw. It’s cold.</span></li>' +
+          '<li><strong>your / you’re:</strong> your = belonging to you; you’re = you are. <span class="example">Your book is here. You’re early.</span></li>' +
+          '<li><strong>fewer / less:</strong> fewer books (countable); less water (uncountable).</li>' +
+          '<li><strong>Double negative:</strong> Say “I did not see anything”, not “I did not see nothing”.</li>' +
+          '<li><strong>since / for with time:</strong> I have lived here for five years. I have lived here since 2021.</li>' +
+          '<li><strong>Articles with singular countable nouns:</strong> Say “She is a teacher”, not “She is teacher”.</li>' +
+        '</ul>'
+    }
+  ];
+
+  function initGrammar(tab) {
+    const index = Number.isInteger(tab) && GRAMMAR_TOPICS[tab] ? tab : 0;
+    state.grammar.tab = index;
+  }
+
+  function renderGrammarShell() {
+    const tabs = GRAMMAR_TOPICS.map((topic, index) =>
+      '<button type="button" class="grammar-tab' + (index === state.grammar.tab ? ' is-active' : '') + '" role="tab" id="grammarTab' + index + '" aria-selected="' + (index === state.grammar.tab ? 'true' : 'false') + '" aria-controls="grammarPaper" data-grammar-tab="' + index + '">' + esc(topic.tab) + '</button>'
+    ).join('');
+    return '' +
+      '<h2 class="retro-banner">STRUCTURAL GRAMMAR</h2>' +
+      '<p class="retro-sub">A quick grammar guide for exams and everyday English.</p>' +
+      '<div class="grammar-tabs" role="tablist" aria-label="Grammar topics">' + tabs + '</div>' +
+      '<div class="grammar-paper" id="grammarPaper" role="tabpanel" tabindex="0"></div>' +
+      '<div class="control-panel gray-control">' +
+        '<div class="control-title">CONTROL</div>' +
+        '<div class="control-buttons cols-2">' +
+          '<button type="button" class="ctrl-btn ctrl-save" data-go="quiz" data-quiz="vocab">VOCABULARY TEST</button>' +
+          '<button type="button" class="ctrl-btn ctrl-menu" data-go="menu">MAIN MENU</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function fillGrammarPaper() {
+    const paper = document.getElementById('grammarPaper');
+    if (!paper) return;
+    const topic = GRAMMAR_TOPICS[state.grammar.tab] || GRAMMAR_TOPICS[0];
+    paper.innerHTML = topic.html;
+    paper.scrollTop = 0;
+  }
+
+  // ---------- Quiz engine ----------
+  const QUIZ_META = {
+    ant: { title: 'Antonym Quiz', banner: 'ANTONYM QUIZ' },
+    syn: { title: 'Synonyms Test', banner: 'SYNONYMS TEST' },
+    vocab: { title: 'Vocabulary Test', banner: 'VOCABULARY TEST' }
+  };
+
+  let quizCache = null;
+  let commonWordSet = null;
+
+  function validRelationWord(word) {
+    const text = String(word || '').trim();
+    return text.length > 0 && text.length <= 22 && /^[A-Za-z][A-Za-z'-]*$/.test(text);
+  }
+
+  function getQuizCaches() {
+    if (quizCache) return quizCache;
+    const pools = { ant: [], syn: [], vocab: [], vocabCommon: [], distractors: [] };
+    const seenDistractors = new Set();
+    commonWordSet = new Set();
+    for (const word of POPULAR.concat(EXAM_POOL)) commonWordSet.add(word);
+    for (const item of DATA.full) {
+      if (item[5] === 1) commonWordSet.add(String(item[0]).toLowerCase());
+    }
+    for (const item of DATA.full) {
+      const key = String(item[0]).toLowerCase();
+      const bns = item[1] || [];
+      const syns = item[3] || [];
+      const ants = item[4] || [];
+      if (/^[a-z][a-z'-]{2,15}$/.test(key) && bns.length) {
+        const entry = { word: item[0], key, bns };
+        pools.vocab.push(entry);
+        if (commonWordSet.has(key)) pools.vocabCommon.push(entry);
+      }
+      const validSyn = syns.filter((word) => validRelationWord(word) && word.toLowerCase() !== key);
+      const validAnt = ants.filter((word) => validRelationWord(word) && word.toLowerCase() !== key);
+      const avoid = new Set(validSyn.concat(validAnt).map((word) => word.toLowerCase()));
+      for (const word of validSyn.concat(validAnt)) {
+        const w = word.trim();
+        const k = w.toLowerCase();
+        if (!seenDistractors.has(k)) {
+          seenDistractors.add(k);
+          pools.distractors.push(w);
+        }
+      }
+      if (validAnt.length) pools.ant.push({ word: item[0], key, answers: validAnt, avoid });
+      if (validSyn.length) pools.syn.push({ word: item[0], key, answers: validSyn, avoid });
+    }
+    quizCache = pools;
+    return quizCache;
+  }
+
+  function prepareQuestion(type, q, pools) {
+    if (type === 'vocab') {
+      const correct = q.bns[0];
+      const options = [correct];
+      const distractorPool = pools.vocabCommon.length >= 8 ? pools.vocabCommon : pools.vocab;
+      let guard = 0;
+      while (options.length < 4 && guard < 500) {
+        guard += 1;
+        const other = distractorPool[Math.floor(Math.random() * distractorPool.length)];
+        if (!other || other.key === q.key) continue;
+        const bn = other.bns[0];
+        if (bn && !options.includes(bn)) options.push(bn);
+      }
+      while (options.length < 4) options.push('—');
+      const shuffled = shuffle(options);
+      return { word: q.word, key: q.key, type, options: shuffled, correctSet: [correct], prompt: 'Choose the correct Bengali meaning' };
+    }
+    const relation = q.answers;
+    const correctPicked = shuffle(relation).slice(0, Math.min(2, relation.length));
+    const options = correctPicked.slice();
+    let guard = 0;
+    while (options.length < 4 && guard < 600) {
+      guard += 1;
+      const candidate = pools.distractors[Math.floor(Math.random() * pools.distractors.length)];
+      if (!candidate) continue;
+      const k = candidate.toLowerCase();
+      if (k === q.key || q.avoid.has(k)) continue;
+      if (options.some((o) => o.toLowerCase() === k)) continue;
+      options.push(candidate);
+    }
+    while (options.length < 4) options.push('—');
+    const shuffled = shuffle(options);
+    return {
+      word: q.word,
+      key: q.key,
+      type,
+      options: shuffled,
+      correctSet: relation.map((word) => word.toLowerCase()),
+      prompt: type === 'ant' ? 'Click on the Antonym of this Word' : 'Click on the Synonym of this Word'
+    };
+  }
+
+  function buildQuizQuestions(type) {
+    const pools = getQuizCaches();
+    const source = type === 'vocab' ? pools.vocab : type === 'ant' ? pools.ant : pools.syn;
+    let pool = source.filter((q) => q.word.length >= 3 && q.word.length <= 15 && /^[a-z][a-z'-]*$/i.test(q.key));
+    if (type === 'vocab') pool = pool.filter((q) => q.bns[0] && q.bns[0].length <= 40 && q.bns[0] !== '—');
+    const picked = [];
+    const used = new Set();
+    const take = (list, max) => {
+      const arr = shuffle(list);
+      for (const q of arr) {
+        if (picked.length >= max) break;
+        if (used.has(q.key)) continue;
+        used.add(q.key);
+        picked.push(q);
+      }
+    };
+    const preferred = pool.filter((q) => commonWordSet && commonWordSet.has(q.key));
+    if (type === 'vocab') {
+      take(preferred, 10);
+      take(pool, 15);
+    } else {
+      take(preferred, 7);
+      take(pool, 15);
+    }
+    if (picked.length < 15) take(pool, 15);
+    return picked.slice(0, 15).map((q) => prepareQuestion(type, q, pools));
+  }
+
+  function initQuiz(type) {
+    const t = QUIZ_META[type] ? type : 'ant';
+    const q = state.quiz;
+    q.type = t;
+    q.questions = [];
+    q.index = 0;
+    q.started = false;
+    q.finished = false;
+    q.answers = [];
+    q.right = 0;
+    q.wrong = 0;
+    q.feedback = '';
+    q.feedbackKind = '';
+  }
+
+  function renderQuizShell() {
+    const Q = state.quiz;
+    const info = QUIZ_META[Q.type];
+    return '' +
+      '<h2 class="retro-banner retro-banner--green">' + esc(info.banner) + '</h2>' +
+      '<div class="quiz-layout">' +
+        '<section class="quiz-panel quiz-numbers-panel">' +
+          '<h3 class="quiz-panel-title">Question List</h3>' +
+          '<div class="quiz-numbers" id="quizNumbers" role="group" aria-label="Quiz question list"></div>' +
+        '</section>' +
+        '<section class="quiz-panel quiz-main-panel">' +
+          '<p class="quiz-prompt" id="quizPrompt"></p>' +
+          '<div class="quiz-word" id="quizWord">—</div>' +
+          '<div class="quiz-options" id="quizOptions"></div>' +
+          '<p class="quiz-feedback" id="quizFeedback" role="status" aria-live="polite"></p>' +
+        '</section>' +
+        '<section class="quiz-results" aria-label="Quiz results">' +
+          '<div class="result-cell"><span class="result-label">Record No</span><output class="result-value" id="quizRecord">0 / 15</output></div>' +
+          '<div class="result-cell"><span class="result-label result-label--right">Right Answers</span><output class="result-value" id="quizRight">0</output></div>' +
+          '<div class="result-cell"><span class="result-label result-label--wrong">Wrong Answers</span><output class="result-value" id="quizWrong">0</output></div>' +
+        '</section>' +
+      '</div>' +
+      '<div class="quiz-actions">' +
+        '<button type="button" class="retro-btn retro-btn--primary" id="quizPrimary">PRESS START</button>' +
+        '<button type="button" class="retro-btn" data-go="dictionary" data-mode="e2b">SEARCH</button>' +
+        '<button type="button" class="retro-btn" data-go="menu">EXIT</button>' +
+      '</div>';
+  }
+
+  function isOptionCorrect(question, option) {
+    if (question.type === 'vocab') return question.correctSet.includes(String(option).trim());
+    return question.correctSet.includes(String(option).toLowerCase());
+  }
+
+  function renderQuizParts() {
+    if (state.screen !== 'quiz') return;
+    const host = document.getElementById('activeScreen');
+    if (!host) return;
+    const Q = state.quiz;
+    const total = Q.questions.length || 15;
+    const current = Q.questions[Q.index] || null;
+    const answer = Q.answers[Q.index] || null;
+
+    const numbersEl = document.getElementById('quizNumbers');
+    if (numbersEl) {
+      let html = '';
+      for (let i = 0; i < 15; i += 1) {
+        const a = Q.answers[i] || null;
+        const classes = ['quiz-num'];
+        if (Q.started && !Q.finished && i === Q.index) classes.push('is-current');
+        if (a) classes.push(a.correct ? 'is-right' : 'is-wrong');
+        const enabled = Q.started && !Q.finished && (i === Q.index || !!a);
+        html += '<button type="button" class="' + classes.join(' ') + '" data-quiz-number="' + i + '"' +
+          (enabled ? '' : ' disabled') +
+          ' aria-label="Question ' + (i + 1) + (a ? (a.correct ? ', correct' : ', wrong') : '') + '"' +
+          (i === Q.index ? ' aria-current="step"' : '') + '>' + (i + 1) + '</button>';
+      }
+      numbersEl.innerHTML = html;
+    }
+
+    const promptEl = document.getElementById('quizPrompt');
+    if (promptEl) {
+      promptEl.textContent = !Q.started ? 'Press Start to begin the quiz'
+        : Q.finished ? 'Quiz complete'
+          : (current ? current.prompt : '');
+    }
+
+    const wordEl = document.getElementById('quizWord');
+    if (wordEl) {
+      let wordText = 'Press Start to begin';
+      if (Q.started && Q.finished) wordText = 'Quiz complete!';
+      else if (Q.started && current) wordText = current.word;
+      wordEl.textContent = wordText;
+      wordEl.classList.toggle('is-long', wordText.length > 13);
+    }
+
+    const optionsEl = document.getElementById('quizOptions');
+    if (optionsEl) {
+      if (!Q.started || !current) {
+        optionsEl.innerHTML = [0, 1, 2, 3].map((i) =>
+          '<button type="button" class="quiz-option is-placeholder" disabled><span class="opt-num">' + (i + 1) + '</span><span class="opt-text">—</span></button>'
+        ).join('');
+      } else {
+        const answered = !!answer || Q.finished;
+        const isBn = current.type === 'vocab';
+        optionsEl.innerHTML = current.options.map((option, i) => {
+          const classes = ['quiz-option'];
+          if (isBn) classes.push('quiz-option--bn');
+          if (answered) {
+            if (isOptionCorrect(current, option)) classes.push('is-correct');
+            else if (answer && answer.selected === option) classes.push('is-wrong');
+          }
+          return '<button type="button" class="' + classes.join(' ') + '" data-quiz-option="' + esc(option) + '"' + (answered ? ' disabled' : '') + '>' +
+            '<span class="opt-num">' + (i + 1) + '</span><span class="opt-text">' + esc(option) + '</span>' +
+          '</button>';
+        }).join('');
+      }
+    }
+
+    const feedbackEl = document.getElementById('quizFeedback');
+    if (feedbackEl) {
+      feedbackEl.textContent = Q.feedback || '';
+      feedbackEl.classList.toggle('is-right', Q.feedbackKind === 'right');
+      feedbackEl.classList.toggle('is-wrong', Q.feedbackKind === 'wrong');
+    }
+
+    const recordEl = document.getElementById('quizRecord');
+    if (recordEl) recordEl.textContent = (Q.started ? Q.index + 1 : 0) + ' / ' + total;
+    const rightEl = document.getElementById('quizRight');
+    if (rightEl) rightEl.textContent = String(Q.right);
+    const wrongEl = document.getElementById('quizWrong');
+    if (wrongEl) wrongEl.textContent = String(Q.wrong);
+
+    const primaryEl = document.getElementById('quizPrimary');
+    if (primaryEl) {
+      let label = 'PRESS START';
+      let disabled = false;
+      if (Q.started && !Q.finished) {
+        if (answer) {
+          label = Q.index === total - 1 ? 'FINISH' : 'NEXT';
+        } else {
+          label = 'PICK ANSWER';
+          disabled = true;
+        }
+      } else if (Q.finished) {
+        label = 'PLAY AGAIN';
+      }
+      primaryEl.textContent = label;
+      primaryEl.disabled = disabled;
+    }
+  }
+
+  function startQuiz() {
+    const Q = state.quiz;
+    Q.questions = buildQuizQuestions(Q.type);
+    Q.index = 0;
+    Q.started = true;
+    Q.finished = false;
+    Q.answers = new Array(Q.questions.length).fill(null);
+    Q.right = 0;
+    Q.wrong = 0;
+    Q.feedback = '';
+    Q.feedbackKind = '';
+    renderQuizParts();
+  }
+
+  function answerQuizOption(option) {
+    const Q = state.quiz;
+    if (!Q.started || Q.finished) return;
+    if (Q.answers[Q.index]) return;
+    const current = Q.questions[Q.index];
+    if (!current) return;
+    const correct = isOptionCorrect(current, option);
+    Q.answers[Q.index] = { selected: option, correct };
+    if (correct) {
+      Q.right += 1;
+      Q.feedback = 'Correct!';
+      Q.feedbackKind = 'right';
+    } else {
+      Q.wrong += 1;
+      const correctDisplay = current.options.filter((opt) => isOptionCorrect(current, opt)).join(' / ');
+      Q.feedback = 'Wrong. Correct answer: ' + correctDisplay;
+      Q.feedbackKind = 'wrong';
+    }
+    renderQuizParts();
+  }
+
+  function primaryQuizAction() {
+    const Q = state.quiz;
+    if (!Q.started || Q.finished) {
+      startQuiz();
+      return;
+    }
+    const total = Q.questions.length;
+    if (!Q.answers[Q.index]) return;
+    if (Q.index < total - 1) {
+      Q.index += 1;
+      Q.feedback = '';
+      Q.feedbackKind = '';
+      renderQuizParts();
+    } else {
+      Q.finished = true;
+      Q.feedback = 'Final score: ' + Q.right + ' / ' + total + '. Press Play Again for a new quiz.';
+      Q.feedbackKind = Q.right >= 12 ? 'right' : (Q.right < 8 ? 'wrong' : '');
+      renderQuizParts();
+    }
+  }
+
+  function selectQuizNumber(index) {
+    const Q = state.quiz;
+    if (!Q.started || Q.finished) return;
+    if (index !== Q.index && !Q.answers[index]) return;
+    Q.index = index;
+    const answer = Q.answers[index];
+    if (answer) {
+      Q.feedback = answer.correct ? 'Correct!' : 'Wrong answer.';
+      Q.feedbackKind = answer.correct ? 'right' : 'wrong';
+    } else {
+      Q.feedback = '';
+      Q.feedbackKind = '';
+    }
+    renderQuizParts();
+  }
+
+  // ---------- About ----------
+  function renderAbout() {
+    return '' +
+      '<h2 class="retro-banner">ABOUT</h2>' +
+      '<p class="retro-sub">Rahid English to Bengali dictionary</p>' +
+      '<div class="about-paper">' +
+        '<div class="about-head">' +
+          '<img class="about-icon" src="assets/icon.png" alt="" width="50" height="50">' +
+          '<div>' +
+            '<h3 class="about-title">Rahid English to Bengali dictionary</h3>' +
+            '<p class="about-version">Version ' + esc(APP_VERSION) + ' · Retro Edition · Offline</p>' +
+          '</div>' +
+        '</div>' +
+        '<p>A talking English–Bengali dictionary in the old Windows style. Search ' + formatNumber(meta.total) + ' English words, read Bengali meanings, hear the English word, save favourites, revise grammar and play vocabulary quizzes. It works fully offline and has no account, no ads and no analytics.</p>' +
+        '<div class="about-stats">' +
+          '<div class="about-stat"><strong>' + formatNumber(meta.total) + '</strong><span>English words offline</span></div>' +
+          '<div class="about-stat"><strong>' + formatNumber(meta.full) + '</strong><span>full entries with definitions</span></div>' +
+          '<div class="about-stat"><strong>' + formatNumber(meta.extended) + '</strong><span>extended glossary entries</span></div>' +
+          '<div class="about-stat"><strong>' + formatNumber(meta.curated) + '</strong><span>hand-checked essential words</span></div>' +
+        '</div>' +
+        '<h3>Dictionary data and thanks</h3>' +
+        '<ul>' +
+          '<li><strong>e2b_dictionary</strong> by Towfik Ahmed Razin (MIT License) — Bengali meanings, English definitions, synonyms and antonyms for the full entries.<span class="about-url">https://github.com/towfikahmed0/e2b_dictionary</span></li>' +
+          '<li><strong>Word Voyager English–Bengali glossary</strong> by Tiyas Banerjee (CC BY-SA 4.0) — the wider word list with Bengali meanings.<span class="about-url">https://www.kaggle.com/datasets/tiyasb/over-315k-english-words-with-bengali-meaning</span></li>' +
+          '<li><strong>Hand-checked essentials</strong> by Rahid (MIT License) — checked meanings for common short words.</li>' +
+        '</ul>' +
+        '<h3>Fonts and software</h3>' +
+        '<ul>' +
+          '<li><strong>W95FA</strong> by Arne Ekberg, MadeByArne.com (SIL Open Font License 1.1) — the old Windows-style interface letters.</li>' +
+          '<li><strong>Hind Siliguri</strong> by the Hind Siliguri Project Authors (SIL OFL 1.1) — Bengali letters.</li>' +
+          '<li><strong>Capacitor</strong> (MIT License) and <strong>Electron</strong> (MIT License).</li>' +
+        '</ul>' +
+        '<p>The combined dictionary data is shared under CC BY-SA 4.0. Full license texts and attribution are in <strong>LICENSES.md</strong> in the project folder.</p>' +
+        '<p>Made by Rahid · rahid7us @ yahoo.com</p>' +
+      '</div>' +
+      '<div class="about-actions">' +
+        '<button type="button" class="retro-btn retro-btn--primary" data-go="help">HELP</button>' +
+        '<button type="button" class="retro-btn" data-go="menu">MAIN MENU</button>' +
+      '</div>';
+  }
+
+  // ---------- Screen shell ----------
+  function screenTitle() {
+    switch (state.screen) {
+      case 'dictionary': return MODES[state.dict.mode].title;
+      case 'vocab': return state.vocab.kind === 'exam' ? 'Exam Vocabulary' : 'Multimedia Vocabulary';
+      case 'grammar': return 'Structural Grammar';
+      case 'quiz': return QUIZ_META[state.quiz.type].title;
+      case 'about': return 'About';
+      default: return 'Main Menu';
+    }
+  }
+
+  function renderScreen() {
+    const screen = state.screen;
+    windowTitleEl.textContent = screenTitle();
+    windowButtonsEl.innerHTML = '' +
+      '<button type="button" class="win-btn" data-title-action="help" aria-label="Open help" title="Help">?</button>' +
+      (screen === 'menu' ? '' : '<button type="button" class="win-btn" data-title-action="close" aria-label="Close window" title="Close">×</button>');
+
+    let inner = '';
+    let extraClass = '';
+    if (screen === 'menu') {
+      inner = renderMenu();
+    } else if (screen === 'dictionary') {
+      inner = renderDictionaryShell();
+    } else if (screen === 'vocab') {
+      inner = renderVocabShell();
+      extraClass = ' screen-gray';
+    } else if (screen === 'grammar') {
+      inner = renderGrammarShell();
+      extraClass = ' screen-gray';
+    } else if (screen === 'quiz') {
+      inner = renderQuizShell();
+      extraClass = ' screen-gray';
+    } else if (screen === 'about') {
+      inner = renderAbout();
+      extraClass = ' screen-gray';
+    }
+
+    const screenClass = screen === 'dictionary' ? 'dict' : screen;
+    screenEl.innerHTML = '<section class="screen screen-' + screenClass + extraClass + '" id="activeScreen">' + inner + '</section>';
+    const active = document.getElementById('activeScreen');
+    if (active) active.scrollTop = 0;
+
+    if (screen === 'dictionary') refreshDictionary(false, false);
+    else if (screen === 'vocab') refreshVocab(true, false);
+    else if (screen === 'grammar') fillGrammarPaper();
+    else if (screen === 'quiz') renderQuizParts();
+  }
+
+  function go(screen, params, historyMode) {
+    const opts = params || {};
+    if (screen === 'dictionary') {
+      initDictionary(opts.mode || 'e2b');
+    } else if (screen === 'vocab') {
+      initVocab(opts.vocab || 'multimedia');
+    } else if (screen === 'grammar') {
+      initGrammar(opts.tab);
+    } else if (screen === 'quiz') {
+      initQuiz(opts.quiz || 'ant');
+    }
+    state.screen = screen;
+    if (historyMode === 'push') {
+      history.pushState({ screen, params: opts }, '');
+    } else if (historyMode === 'replace') {
+      history.replaceState({ screen, params: opts }, '');
+    }
+    renderScreen();
+  }
+
+  function onPopState(event) {
+    if (dialogOpen) {
+      hideDialog();
+      return;
+    }
+    if (ignoreNextPop) {
+      ignoreNextPop = false;
+      return;
+    }
+    const st = event.state;
+    if (st && st.dialog) return;
+    if (st && st.screen) {
+      go(st.screen, st.params || {}, 'none');
+    } else {
+      go('menu', {}, 'none');
     }
   }
 
   // ---------- Events ----------
   function bindEvents() {
-    els.searchInput.addEventListener('input', handleInput);
+    screenEl.addEventListener('input', (event) => {
+      const target = event.target;
+      if (target && target.id === 'dictInput') handleDictInput(target.value);
+    });
 
-    els.searchInput.addEventListener('keydown', (event) => {
-      if (event.key === 'ArrowDown') {
-        event.preventDefault();
-        moveSelection(1);
-      } else if (event.key === 'ArrowUp') {
-        event.preventDefault();
-        moveSelection(-1);
-      } else if (event.key === 'Enter') {
-        event.preventDefault();
-        const words = currentList();
-        if (!words.length) return;
-        const target = words.includes(state.selected) ? state.selected : words[0];
-        selectWord(target);
-        if (isMobile()) els.searchInput.blur();
-      } else if (event.key === 'Escape') {
-        event.stopPropagation();
-        if (els.searchInput.value) clearSearch();
-        else els.searchInput.blur();
+    screenEl.addEventListener('change', (event) => {
+      const target = event.target;
+      if (!target) return;
+      if (target.id === 'dictBrowse') {
+        const D = state.dict;
+        D.browseLetter = LETTERS.includes(target.value) ? target.value : 'a';
+        D.browseLimit = BROWSE_STEP;
+        D.selected = null;
+        D.status = 'Browsing words that start with ' + D.browseLetter.toUpperCase() + '.';
+        refreshDictionary(false, false);
+        const listEl = document.getElementById('wordList');
+        if (listEl) listEl.scrollTop = 0;
+      } else if (target.id === 'vocabCategory') {
+        const V = state.vocab;
+        V.category = target.value === 'advanced' ? 'advanced' : 'everyday';
+        V.words = vocabWordsFor(V.kind, V.category);
+        V.selected = V.words[0] || null;
+        V.status = V.category === 'advanced' ? 'Advanced word list.' : 'Everyday word list.';
+        refreshVocab(true, false);
       }
     });
 
-    if (els.clearSearch) {
-      els.clearSearch.addEventListener('click', () => {
-        clearSearch();
-      });
-    }
-
-    if (els.shuffleBtn) {
-      els.shuffleBtn.addEventListener('click', shuffleWord);
-    }
-
-    els.wordList.addEventListener('keydown', (event) => {
+    screenEl.addEventListener('keydown', (event) => {
       const target = event.target;
-      if ((event.key === 'Enter' || event.key === ' ') && target && target.classList && target.classList.contains('word-item')) {
+      if (!target || target.id !== 'dictInput') return;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        selectWord(target.dataset.word);
+        moveDictSelection(event.key === 'ArrowDown' ? 1 : -1);
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const words = currentDictWords();
+        if (words.length && !state.dict.selected) {
+          state.dict.selected = words[0];
+          setDictStatus('Selected “' + truncate(lookup(words[0]).word, 26) + '”.');
+          refreshDictionary(true, true);
+        }
+      } else if (event.key === 'Escape' && target.value) {
+        event.preventDefault();
+        target.value = '';
+        handleDictInput('');
       }
     });
 
@@ -972,96 +1769,164 @@
       const target = event.target;
       if (!target || typeof target.closest !== 'function') return;
 
-      const themeButton = target.closest('[data-theme-toggle]');
-      if (themeButton) {
-        toggleTheme();
+      if (dialogOpen) {
+        if (target.closest('#dialogOk') || target.closest('#dialogClose')) {
+          closeDialog();
+          return;
+        }
+        if (!dialogWindow.contains(target)) closeDialog();
         return;
       }
 
-      const viewButton = target.closest('[data-view]');
-      if (viewButton) {
-        setView(viewButton.dataset.view);
+      const titleButton = target.closest('[data-title-action]');
+      if (titleButton) {
+        const action = titleButton.getAttribute('data-title-action');
+        if (action === 'help') showHelp();
+        else if (action === 'close') go('menu', {}, 'replace');
         return;
       }
 
-      const saveButton = target.closest('[data-save]');
-      if (saveButton) {
-        event.stopPropagation();
-        toggleSaved(saveButton.dataset.save);
+      if (target.closest('#quizPrimary')) {
+        primaryQuizAction();
         return;
       }
 
-      const jumpButton = target.closest('[data-jump]');
-      if (jumpButton) {
-        jumpToWord(jumpButton.dataset.jump);
+      const quizOption = target.closest('[data-quiz-option]');
+      if (quizOption) {
+        answerQuizOption(quizOption.getAttribute('data-quiz-option') || '');
         return;
       }
 
-      const actionButton = target.closest('[data-action]');
-      if (actionButton) {
-        handleAction(actionButton.dataset.action);
+      const quizNumber = target.closest('[data-quiz-number]');
+      if (quizNumber) {
+        selectQuizNumber(Number(quizNumber.getAttribute('data-quiz-number')));
         return;
       }
 
-      const wordElement = target.closest('[data-word]');
-      if (wordElement) {
-        selectWord(wordElement.dataset.word);
+      const moreButton = target.closest('[data-dict-more]');
+      if (moreButton) {
+        const D = state.dict;
+        D.browseLimit += BROWSE_STEP;
+        refreshDictionary(false, true);
+        return;
+      }
+
+      const wordButton = target.closest('[data-word]');
+      if (wordButton) {
+        selectDictWord(wordButton.getAttribute('data-word') || '');
         return;
       }
 
       const suggestButton = target.closest('[data-suggest]');
       if (suggestButton) {
-        submitSearch(suggestButton.dataset.suggest);
+        submitDictQuery(suggestButton.getAttribute('data-suggest') || '');
+        return;
+      }
+
+      const jumpButton = target.closest('[data-jump]');
+      if (jumpButton) {
+        jumpToWord(jumpButton.getAttribute('data-jump') || '');
+        return;
+      }
+
+      const dictActionButton = target.closest('[data-dict-action]');
+      if (dictActionButton) {
+        dictionaryAction(dictActionButton.getAttribute('data-dict-action') || '');
+        return;
+      }
+
+      const vocabWord = target.closest('[data-vocab-word]');
+      if (vocabWord) {
+        const V = state.vocab;
+        const key = vocabWord.getAttribute('data-vocab-word') || '';
+        const item = lookup(key);
+        if (item) {
+          V.selected = item.key;
+          V.status = 'Selected “' + truncate(item.word, 26) + '”.';
+          refreshVocab(true, true);
+        }
+        return;
+      }
+
+      const vocabActionButton = target.closest('[data-vocab-action]');
+      if (vocabActionButton) {
+        vocabAction(vocabActionButton.getAttribute('data-vocab-action') || '');
+        return;
+      }
+
+      const grammarTab = target.closest('[data-grammar-tab]');
+      if (grammarTab) {
+        const index = Number(grammarTab.getAttribute('data-grammar-tab'));
+        if (Number.isInteger(index) && GRAMMAR_TOPICS[index]) {
+          state.grammar.tab = index;
+          document.querySelectorAll('.grammar-tab').forEach((tab, i) => {
+            const active = i === index;
+            tab.classList.toggle('is-active', active);
+            tab.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          fillGrammarPaper();
+        }
+        return;
+      }
+
+      const goButton = target.closest('[data-go]');
+      if (goButton) {
+        const dest = goButton.getAttribute('data-go');
+        if (dest === 'help') {
+          showHelp();
+        } else if (dest === 'menu') {
+          go('menu', {}, 'replace');
+        } else if (dest === 'dictionary') {
+          go('dictionary', { mode: goButton.getAttribute('data-mode') || 'e2b' }, 'push');
+        } else if (dest === 'vocab') {
+          go('vocab', { vocab: goButton.getAttribute('data-vocab') || 'multimedia' }, 'push');
+        } else if (dest === 'quiz') {
+          go('quiz', { quiz: goButton.getAttribute('data-quiz') || 'ant' }, 'push');
+        } else if (dest === 'grammar') {
+          go('grammar', {}, 'push');
+        } else if (dest === 'about') {
+          go('about', {}, 'push');
+        }
       }
     });
 
     document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && dialogOpen) {
+        event.preventDefault();
+        closeDialog();
+        return;
+      }
       const target = event.target;
       const typing = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
-      const key = (event.key || '').toLowerCase();
-
-      if ((event.ctrlKey || event.metaKey) && key === 'k') {
-        event.preventDefault();
-        focusSearch();
-        return;
-      }
-      if (!typing && event.key === '/') {
-        event.preventDefault();
-        focusSearch();
-        return;
-      }
-      if (!typing && event.key === 'Escape' && state.detailOpen && isMobile()) {
-        event.preventDefault();
-        goBack();
+      if (state.screen === 'dictionary' && !dialogOpen && !typing) {
+        const key = (event.key || '').toLowerCase();
+        if ((event.ctrlKey || event.metaKey) && key === 'k') {
+          event.preventDefault();
+          const inputEl = document.getElementById('dictInput');
+          if (inputEl) inputEl.focus();
+        } else if (event.key === '/') {
+          event.preventDefault();
+          const inputEl = document.getElementById('dictInput');
+          if (inputEl) inputEl.focus();
+        }
       }
     });
+
+    window.addEventListener('popstate', onPopState);
   }
 
   // ---------- Start ----------
   function init() {
     try {
-      applyTheme(theme);
+      history.replaceState({ screen: 'menu' }, '');
       bindEvents();
-      state.view = 'discover';
-      state.query = '';
-      state.results = [];
-      state.selected = WORD_OF_DAY;
-      state.detailOpen = false;
-      renderAll({ keepListScroll: false, keepDetailScroll: false });
-
-      window.requestAnimationFrame(() => {
-        window.requestAnimationFrame(() => {
-          if (splash) {
-            splash.classList.add('is-hidden');
-            window.setTimeout(() => {
-              if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
-            }, 650);
-          }
-        });
-      });
+      state.screen = 'menu';
+      renderScreen();
+      const boot = document.getElementById('boot');
+      if (boot && boot.parentNode) boot.parentNode.removeChild(boot);
     } catch (error) {
       if (window.console && console.error) console.error(error);
-      if (splashNote) splashNote.textContent = 'Could not open the dictionary. ' + (error && error.message ? error.message : '');
+      if (bootNote) bootNote.textContent = 'Could not start the dictionary. ' + (error && error.message ? error.message : '');
     }
   }
 

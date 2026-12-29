@@ -1,179 +1,63 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0F3D33">
-  <meta name="description" content="Rahid English to Bengali dictionary — an offline English–Bengali dictionary for Windows and Android.">
+  <meta name="theme-color" content="#008080">
+  <meta name="description" content="Rahid English to Bengali dictionary — an old-style offline talking English–Bengali dictionary for Android and Windows.">
   <title>Rahid English to Bengali dictionary</title>
   <link rel="icon" type="image/png" href="assets/icon.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <!-- Icon sprite -->
-  <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="i-logo-book" viewBox="0 0 64 64">
-      <path d="M32 22c-5-4-12-5-20-3v27c8-2 15-1 20 3V22z" fill="currentColor"/>
-      <path d="M32 22c5-4 12-5 20-3v27c-8-2-15-1-20 3V22z" fill="currentColor"/>
-      <path d="M12 19c8-2 15-1 20 3v27M32 22c5-4 12-5 20-3v27" fill="none" stroke="#0F3D33" stroke-width="2.2" stroke-linejoin="round"/>
-      <path d="M32 22v27" fill="none" stroke="#0F3D33" stroke-width="2.2"/>
-      <circle cx="32" cy="12" r="3.4" fill="#0F3D33"/>
-    </symbol>
-    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.5 16.5 21 21"/></symbol>
-    <symbol id="i-compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 5-5 2.2 2.2-5z"/></symbol>
-    <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M6.5 4.5h11v15.5l-5.5-3.7L6.5 20z"/></symbol>
-    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5l3.2 2"/></symbol>
-    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><path d="M12 7.6h.01"/></symbol>
-    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/></symbol>
-    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z"/></symbol>
-    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3.5 7h3.2c4.3 0 6.3 10 10.6 10h3.2"/><path d="M3.5 17h3.2c1.4 0 2.6-1 3.7-2.5M13.2 9.5c1-1.5 2.2-2.5 3.6-2.5h3.7"/><path d="m17.5 4 3 3-3 3M17.5 14l3 3-3 3"/></symbol>
-    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5"/></symbol>
-    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.3 4.3 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></symbol>
-    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
-    <symbol id="i-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
-    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
-    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.2 4.2L19 7"/></symbol>
-    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="m12 3 1.6 4.7L18 9.5l-4.4 1.8L12 16l-1.6-4.7L6 9.5l4.4-1.8z"/><path d="m19 15 .8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></symbol>
-    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M19 13.5V19a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19V8a1.5 1.5 0 0 1 1.5-1.5H11"/></symbol>
-    <symbol id="i-book-open" viewBox="0 0 24 24"><path d="M12 6.5C9.5 4.8 6.5 4.2 3.5 5v13c3-.8 6-.2 8.5 1.5 2.5-1.7 5.5-2.3 8.5-1.5V5c-3-.8-6-.2-8.5 1.5z"/><path d="M12 6.5v13"/></symbol>
-    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3.5 12h17M12 3c2.5 2.7 3.8 5.7 3.8 9S14.5 18.3 12 21c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></symbol>
-    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/></symbol>
-    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.5 3.2 7.5 7.5 9.5 4.3-2 7.5-5 7.5-9.5V6z"/><path d="m8.8 12 2.2 2.2 4.2-4.2"/></symbol>
-  </svg>
+  <div class="desktop">
+    <main class="app-window" id="appWindow" role="application" aria-label="Rahid English to Bengali dictionary">
+      <header class="titlebar" id="titlebar">
+        <span class="titlebar-icon" aria-hidden="true">
+          <svg viewBox="0 0 16 16" width="16" height="16" focusable="false">
+            <rect x="2" y="2" width="12" height="12" fill="#008080"/>
+            <rect x="3" y="3" width="5" height="10" fill="#ffffff"/>
+            <rect x="8" y="3" width="5" height="10" fill="#ffffff"/>
+            <path d="M8 3v10M3 3h5M3 13h5M8 3h5M8 13h5" stroke="#000000" fill="none"/>
+            <rect x="4" y="5" width="3" height="1" fill="#000080"/>
+            <rect x="4" y="7" width="3" height="1" fill="#000080"/>
+            <rect x="9" y="5" width="3" height="1" fill="#000000"/>
+            <rect x="9" y="7" width="3" height="1" fill="#000000"/>
+          </svg>
+        </span>
+        <div class="titlebar-title" id="windowTitle">Main Menu</div>
+        <div class="titlebar-buttons" id="windowButtons"></div>
+      </header>
+      <div class="window-body">
+        <div class="screen-host" id="screen"></div>
+      </div>
+    </main>
+  </div>
 
-  <!-- Splash -->
-  <div class="splash" id="splash" role="status" aria-live="polite">
-    <div class="splash-glow splash-glow--one"></div>
-    <div class="splash-glow splash-glow--two"></div>
-    <div class="splash-inner">
-      <div class="splash-mark brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#i-logo-book"></use></svg></div>
-      <p class="splash-name">Rahid</p>
-      <p class="splash-tagline">English to Bengali dictionary</p>
-      <p class="splash-bn" lang="bn">ইংরেজি–বাংলা অভিধান</p>
-      <div class="splash-loader"><span></span></div>
-      <p class="splash-note" id="splashNote">Opening your dictionary…</p>
+  <div class="dialog-backdrop" id="dialogBackdrop" hidden>
+    <div class="dialog-window" id="dialogWindow" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+      <header class="titlebar titlebar-dialog">
+        <div class="titlebar-title" id="dialogTitle">Help</div>
+        <div class="titlebar-buttons">
+          <button class="win-btn" id="dialogClose" type="button" aria-label="Close dialog" title="Close">×</button>
+        </div>
+      </header>
+      <div class="dialog-body" id="dialogBody"></div>
+      <div class="dialog-actions">
+        <button class="retro-btn" id="dialogOk" type="button">OK</button>
+      </div>
     </div>
   </div>
 
-  <div class="app" id="app">
-    <!-- Desktop sidebar -->
-    <aside class="sidebar">
-      <button class="brand" type="button" data-view="discover" aria-label="Rahid English to Bengali dictionary home">
-        <span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#i-logo-book"></use></svg></span>
-        <span class="brand-text">
-          <span class="brand-name">Rahid</span>
-          <span class="brand-tagline">English to Bengali dictionary</span>
-        </span>
-      </button>
-
-      <p class="nav-label">Explore</p>
-      <nav class="nav" aria-label="Main navigation">
-        <button class="nav-btn is-active" type="button" data-view="discover">
-          <svg class="icon" aria-hidden="true"><use href="#i-compass"></use></svg><span>Discover</span>
-        </button>
-        <button class="nav-btn" type="button" data-view="saved">
-          <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>Saved</span><span class="nav-count" id="savedCount">0</span>
-        </button>
-        <button class="nav-btn" type="button" data-view="recent">
-          <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span>Recent</span>
-        </button>
-        <button class="nav-btn" type="button" data-view="about">
-          <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>About</span>
-        </button>
-      </nav>
-
-      <div class="sidebar-spacer"></div>
-
-      <div class="sidebar-card">
-        <span class="quote-mark" aria-hidden="true">“</span>
-        <p class="quote-bn" lang="bn">একটি শব্দ, একটি সেতু।</p>
-        <p class="quote-en">One word, one bridge.</p>
-        <div class="sidebar-stat"><span class="stat-dot"></span><span id="sidebarTotal">320,485</span> words <span class="dot">·</span> 100% offline</div>
-      </div>
-
-      <button class="theme-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
-        <svg class="icon theme-icon theme-icon--sun" aria-hidden="true"><use href="#i-sun"></use></svg>
-        <svg class="icon theme-icon theme-icon--moon" aria-hidden="true"><use href="#i-moon"></use></svg>
-        <span class="theme-label">Dark mode</span>
-      </button>
-    </aside>
-
-    <!-- Main content -->
-    <main class="main">
-      <header class="mobile-header">
-        <button class="brand brand--mobile" type="button" data-view="discover" aria-label="Rahid English to Bengali dictionary home">
-          <span class="brand-mark"><svg viewBox="0 0 64 64" aria-hidden="true"><use href="#i-logo-book"></use></svg></span>
-          <span class="brand-text">
-            <span class="brand-name">Rahid</span>
-            <span class="brand-tagline">English to Bengali dictionary</span>
-          </span>
-        </button>
-        <button class="icon-btn theme-toggle" type="button" data-theme-toggle aria-label="Switch to dark mode">
-          <svg class="icon theme-icon theme-icon--sun" aria-hidden="true"><use href="#i-sun"></use></svg>
-          <svg class="icon theme-icon theme-icon--moon" aria-hidden="true"><use href="#i-moon"></use></svg>
-        </button>
-      </header>
-
-      <section class="topbar">
-        <div class="page-heading">
-          <p class="eyebrow" id="pageEyebrow">Explore the language</p>
-          <h1 id="pageTitle">Discover</h1>
-          <p id="pageSub">A word bridge between English and বাংলা.</p>
-        </div>
-        <div class="search-area">
-          <div class="search-box" id="searchBox">
-            <svg class="icon search-icon" aria-hidden="true"><use href="#i-search"></use></svg>
-            <input id="searchInput" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Search an English word…" aria-label="Search an English word">
-            <button class="search-clear" id="clearSearch" type="button" aria-label="Clear search" hidden>
-              <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
-            </button>
-            <kbd class="search-kbd" id="searchKbd">Ctrl K</kbd>
-          </div>
-          <p class="search-meta" id="searchMeta" aria-live="polite"></p>
-        </div>
-      </section>
-
-      <section class="workspace" id="workspace">
-        <aside class="list-panel" id="listPanel" aria-label="Word list">
-          <div class="list-head">
-            <div class="list-heading">
-              <h2 id="listTitle">Popular words</h2>
-              <p id="listSub">A good place to begin</p>
-            </div>
-            <button class="ghost-btn" id="shuffleBtn" type="button" aria-label="Show a random word">
-              <svg class="icon" aria-hidden="true"><use href="#i-shuffle"></use></svg><span>Surprise me</span>
-            </button>
-          </div>
-          <div class="word-list" id="wordList"></div>
-          <div class="list-foot" id="listFoot"></div>
-        </aside>
-
-        <article class="detail-panel" id="detailPanel" aria-live="polite">
-          <div id="detailContent"></div>
-        </article>
-      </section>
-    </main>
-
-    <!-- Mobile bottom navigation -->
-    <nav class="bottom-nav" aria-label="Mobile navigation">
-      <button class="bottom-btn is-active" type="button" data-view="discover">
-        <svg class="icon" aria-hidden="true"><use href="#i-compass"></use></svg><span>Discover</span>
-      </button>
-      <button class="bottom-btn" type="button" data-view="saved">
-        <svg class="icon" aria-hidden="true"><use href="#i-bookmark"></use></svg><span>Saved</span>
-        <span class="bottom-count" id="savedCountMobile">0</span>
-      </button>
-      <button class="bottom-btn" type="button" data-view="recent">
-        <svg class="icon" aria-hidden="true"><use href="#i-clock"></use></svg><span>Recent</span>
-      </button>
-      <button class="bottom-btn" type="button" data-view="about">
-        <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg><span>About</span>
-      </button>
-    </nav>
+  <div class="boot" id="boot" role="status" aria-live="polite">
+    <div class="boot-window">
+      <div class="boot-title">Rahid Digital Talking Dictionary</div>
+      <div class="boot-note" id="bootNote">Starting the dictionary...</div>
+      <div class="boot-bar" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+    </div>
   </div>
 
-  <div class="toast" id="toast" role="status" aria-live="polite"></div>
-
+  <noscript>This dictionary needs JavaScript to run.</noscript>
   <script src="data/dictionary.js"></script>
   <script src="app.js"></script>
 </body>

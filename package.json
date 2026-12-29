@@ -1,0 +1,82 @@
+{
+  "name": "rahid-english-to-bengali-dictionary",
+  "productName": "Rahid English to Bengali dictionary",
+  "version": "1.0.0",
+  "description": "A beautiful offline English to Bengali dictionary for Windows and Android.",
+  "main": "electron/main.cjs",
+  "author": "Rahid",
+  "homepage": "https://github.com/rahid7us-creator/rahid-english-to-bengali-dictionary#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rahid7us-creator/rahid-english-to-bengali-dictionary.git"
+  },
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "build:data": "python scripts/build_dictionary.py",
+    "build:icons": "node scripts/make_icons.mjs",
+    "start": "electron .",
+    "preview": "node scripts/serve.mjs",
+    "check:ui": "node scripts/check_ui.mjs",
+    "check:electron": "node scripts/check_electron.mjs",
+    "dist:win": "electron-builder --win --x64",
+    "android:sync": "cap sync android",
+    "android:apk": "cd android && gradlew.bat assembleRelease"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/cli": "9.2.1",
+    "@capacitor/core": "9.2.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "playwright-core": "^1.66.1",
+    "png-to-ico": "^3.0.1",
+    "sharp": "^0.34.5"
+  },
+  "build": {
+    "appId": "com.rahid.englishbengalidictionary",
+    "productName": "Rahid English to Bengali dictionary",
+    "copyright": "Copyright © 2026 Rahid",
+    "directories": {
+      "output": "dist/windows",
+      "buildResources": "build"
+    },
+    "files": [
+      "electron/**/*",
+      "src/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Rahid-English-Bengali-Dictionary-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Rahid-English-Bengali-Dictionary-Portable-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Rahid English to Bengali dictionary",
+      "uninstallDisplayName": "Rahid English to Bengali dictionary"
+    }
+  }
+}

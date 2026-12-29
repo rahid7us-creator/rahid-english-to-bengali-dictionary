@@ -1,0 +1,8 @@
+{
+  "appId": "com.rahid.englishbengalidictionary",
+  "appName": "Rahid English to Bengali dictionary",
+  "webDir": "src",
+  "server": {
+    "androidScheme": "https"
+  }
+}

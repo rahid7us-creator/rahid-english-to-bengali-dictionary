@@ -1,0 +1,31 @@
+{
+  "name": "Rahid English to Bengali dictionary",
+  "version": "1.0.0",
+  "total": 320485,
+  "full": 20145,
+  "extended": 300340,
+  "curated": 107,
+  "sources": [
+    {
+      "name": "e2b_dictionary",
+      "author": "Towfik Ahmed Razin",
+      "url": "https://github.com/towfikahmed0/e2b_dictionary",
+      "license": "MIT",
+      "role": "Full entries: Bengali meanings, English definitions, synonyms and antonyms"
+    },
+    {
+      "name": "Word Voyager English–Bengali glossary",
+      "author": "Tiyas Banerjee",
+      "url": "https://www.kaggle.com/datasets/tiyasb/over-315k-english-words-with-bengali-meaning",
+      "license": "CC BY-SA 4.0",
+      "role": "Extended English–Bengali word list"
+    },
+    {
+      "name": "Hand-checked essentials",
+      "author": "Rahid",
+      "url": "",
+      "license": "MIT",
+      "role": "Accurate meanings for common short words and function words"
+    }
+  ]
+}

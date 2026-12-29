@@ -89,7 +89,7 @@ The build script (`scripts/build_dictionary.py`) cleans both sources, removes du
 
 ### Requirements
 
-- Node.js 20 or newer, npm
+- Node.js 24 or newer, npm
 - Python 3.10 or newer
 - JDK 21
 - Android SDK with Platform 37 and Build-Tools 37.0.0

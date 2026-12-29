@@ -81,6 +81,7 @@ The build script (`scripts/build_dictionary.py`) cleans both sources, removes du
 │  └─ check_electron.mjs     Launches the real Electron window and checks it
 ├─ screenshots/              Desktop and mobile preview images
 ├─ release/                  Local build output (binaries excluded from git)
+├─ .github/workflows/        GitHub Actions release build
 ├─ README.md
 └─ LICENSES.md
 ```
@@ -135,6 +136,10 @@ npm run build:data
 
 > `android/keystore.properties` and `android/app/*.keystore` are excluded from git by `.gitignore`. They are not part of this public repository. If you build updates, use your own signing key and keep it private.
 
+#### GitHub release workflow
+
+The workflow in `.github/workflows/release.yml` builds the Windows installer, portable app and signed APK on GitHub Actions and attaches them to the `v1.0.0` release. Run it from **Actions → Build release files → Run workflow** on `main`. It reads the Android signing data from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+
 ## Checks performed for version 1.0.0
 
 - Desktop UI in Microsoft Edge at 1440 × 920: home, search, save, synonym jump, About, Saved, dark mode and no-result state.
@@ -142,6 +147,7 @@ npm run build:data
 - Real Electron window: loaded the offline dictionary, showed 320,485 words, searched `cat` and returned `বিড়াল`; no console errors.
 - Android APK: signed release build verified with `apksigner` and `aapt2` (package `com.rahid.englishbengalidictionary`, version 1.0.0, label, min/target SDK, permissions and launchable activity). The APK contains the offline web bundle, fonts and launcher icons. It has no `INTERNET` permission. It was **not** installed on a physical Android device or emulator for this build.
 - Windows: the packaged app in `dist/windows/win-unpacked/` was launched and searched `cat` with no console errors. The portable `.exe` was launched and opened its window. The setup `.exe` metadata and embedded app were checked; the installer was not run on the build machine.
+- Published GitHub release `v1.0.0`: all three files were downloaded and matched `SHA256SUMS.txt`. The published APK signature and metadata were re-checked. The published portable `.exe` was launched and opened a window titled “Rahid English to Bengali dictionary”.
 
 ## Credits and licenses
 

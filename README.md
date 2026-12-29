@@ -14,24 +14,24 @@ Download the ready-to-use files from the [Releases page](https://github.com/rahi
 
 | File | What it is |
 | --- | --- |
-| `Rahid-English-Bengali-Dictionary-2.0.0.apk` | Signed Android app for phones and tablets (Android 8.0 or newer). Portrait layout. Recommended for the Galaxy S26 Ultra. |
-| `Rahid-English-Bengali-Dictionary-Setup-2.0.0.exe` | Windows 10/11 (64-bit) installer. Creates a Start-menu entry and a desktop shortcut. |
-| `Rahid-English-Bengali-Dictionary-Portable-2.0.0.exe` | Windows 10/11 (64-bit) portable app. No installation needed. |
+| `Rahid-English-Bengali-Dictionary-2.1.0.apk` | Signed Android app for phones and tablets (Android 8.0 or newer). Portrait layout. Recommended for the Galaxy S26 Ultra. |
+| `Rahid-English-Bengali-Dictionary-Setup-2.1.0.exe` | Windows 10/11 (64-bit) installer. Creates a Start-menu entry and a desktop shortcut. |
+| `Rahid-English-Bengali-Dictionary-Portable-2.1.0.exe` | Windows 10/11 (64-bit) portable app. No installation needed. |
 | `SHA256SUMS.txt` | SHA-256 checksums for the three files above. |
 
 Local builds are written to the `release/` folder (the binaries are not tracked in git).
 
 ### Install on Android (phone)
 
-1. Copy `Rahid-English-Bengali-Dictionary-2.0.0.apk` to your phone.
+1. Copy `Rahid-English-Bengali-Dictionary-2.1.0.apk` to your phone.
 2. Open the file. If Android asks, allow **Install unknown apps** for the file manager or browser you use.
 3. Open **Rahid English to Bengali dictionary** from the app list. It needs no internet connection.
 
-The app installs as version 2.0.0 (version code 2) with the same package ID and signing key as version 1.0.0, so it can update an older install.
+The app installs as version 2.1.0 (version code 3) with the same package ID and signing key as version 1.0.0, so it can update an older install.
 
 ### Install on Windows
 
-1. Run `Rahid-English-Bengali-Dictionary-Setup-2.0.0.exe` (or the portable `.exe`).
+1. Run `Rahid-English-Bengali-Dictionary-Setup-2.1.0.exe` (or the portable `.exe`).
 2. Windows may show a SmartScreen warning because the build is not code-signed. Choose **More info → Run anyway**.
 3. Open **Rahid English to Bengali dictionary** from the Start menu, desktop, or the portable file.
 
@@ -48,7 +48,7 @@ The app installs as version 2.0.0 (version code 2) with the same package ID and 
 - **Multimedia Vocabulary** — talking word cards for everyday and advanced words.
 - **TOEFL, GRE, SAT, IELTS** — advanced word cards for exam practice (an advanced word list, not official exam papers).
 - **Structural Grammar** — a quick guide with six tabs: Parts of Speech, Sentences, Articles, Tenses, Prepositions and Common Mistakes.
-- **Antonyms Quiz, Synonyms Test and Vocabulary Test** — 15-question quizzes with numbered progress, colored option bars, right/wrong record, score, next question and review of answered questions.
+- **Antonyms Quiz, Synonyms Test and Vocabulary Test** — 15-question quizzes with the tall 1–15 question list, colored option bars, Results box, right/wrong record, score, next question and review of answered questions.
 - **HELP and ABOUT** — old-style Help dialog and an About page with statistics, credits and licenses.
 - **Phone-first layout for large screens** — designed for a tall 1440 × 3120-class display (Galaxy S26 Ultra): portrait full-screen window, safe-area padding, large touch targets, no horizontal overflow at 360 px and up, and crisp 1 px bevels that stay sharp on high-DPI screens.
 - **Fast and light** — no heavy blur, no background animation and no web fonts beyond four small bundled files. Scrolling stays smooth on 120 Hz screens.
@@ -65,7 +65,7 @@ The app installs as version 2.0.0 (version code 2) with the same package ID and 
 
 The build script (`scripts/build_dictionary.py`) cleans both sources, removes duplicate keys, keeps reliable meanings for common short words, and adds hand-checked essentials. The single generated bundle is `src/data/dictionary.js` (about 32 MB) and it is included in this repository.
 
-> **Note on extended entries:** The extended glossary is very broad. Entries from it show a Bengali meaning only; they do not have English definitions, synonyms or antonyms. Full entries are always shown with a “Full entry” or “Hand-checked entry” badge.
+> **Note on extended entries:** The extended glossary is very broad. Entries from it show a Bengali meaning only; they do not have English definitions, synonyms or antonyms. The source line at the bottom of the meaning paper shows where the entry came from.
 
 ## Project layout
 
@@ -110,7 +110,7 @@ The build script (`scripts/build_dictionary.py`) cleans both sources, removes du
 ```bash
 npm install
 npm run preview           # http://127.0.0.1:4173
-npm start                 # run the Electron app (600 × 880 retro window)
+npm start                 # run the Electron app (960 × 860 retro desktop window)
 npm run check:ui          # browser checks in Edge (desktop + phone sizes)
 npm run check:electron    # launch the Electron shell and verify it
 npm run dist:win          # Windows installer + portable .exe
@@ -141,7 +141,7 @@ npm run build:data
    cd android
    ./gradlew.bat assembleRelease
    ```
-4. The signed APK is at `android/app/build/outputs/apk/release/app-release.apk`. Copy it to `release/Rahid-English-Bengali-Dictionary-2.0.0.apk`.
+4. The signed APK is at `android/app/build/outputs/apk/release/app-release.apk`. Copy it to `release/Rahid-English-Bengali-Dictionary-2.1.0.apk`.
 
 > `android/keystore.properties` and `android/app/*.keystore` are excluded from git by `.gitignore`. They are not part of this public repository. If you build updates, use your own signing key and keep it private.
 
@@ -155,17 +155,29 @@ npm run build:data
 
 #### GitHub release workflow
 
-The workflow in `.github/workflows/release.yml` builds the Windows installer, portable app and signed APK on GitHub Actions and attaches them to the `v2.0.0` release. Run it from **Actions → Build release files → Run workflow** on `main`. It reads the Android signing data from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
+The workflow in `.github/workflows/release.yml` builds the Windows installer, portable app and signed APK on GitHub Actions and attaches them to the `v2.1.0` release. Run it from **Actions → Build release files → Run workflow** on `main`. It reads the Android signing data from the repository secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`.
 
-## Checks performed for version 2.0.0
+## Changes in version 2.1.0
 
-- Desktop browser flow in Microsoft Edge at 1440 × 920: main menu, all four dictionary modes, saved words, vocabulary cards and category switch, grammar tabs, 15-question antonym quiz to the final score and replay, synonym/vocabulary quiz start, About and Help.
-- Phone browser flow at 412 × 915 (Galaxy S26 Ultra-class viewport) with touch emulation: menu, dictionary search, Bengali example search, SAVE, COPY, SOUND, Saved Words, vocabulary cards, exam vocabulary, grammar, quizzes, About and Help; no horizontal overflow and no console errors.
+- The quiz start screen now matches the old style: the prompt, empty word box and empty colored option bars show before **PRESS START**.
+- The question list is one tall numbered column on phones and on desktop, like the original quiz screen.
+- Reviewing an answered question now shows the correct answer again.
+- You can jump between questions from the numbered list and still return to the current question.
+- Pressing **Enter** in the dictionary search closes the on-screen keyboard.
+- Choosing a browse letter in the dictionary opens the first word of that letter.
+- The dictionary window title is now simply **Dictionary**, and the menu footer is clean like the old software.
+- The menu, dictionary and quiz screens are closer to your pictures: blue steel menu buttons, blue group labels, book marks beside the Bengali dictionary title, original **CONTROL** button colors and a 3-column desktop dictionary and quiz layout.
+
+## Checks performed for version 2.1.0
+
+- Desktop browser flow in Microsoft Edge at 1440 × 920: main menu, all four dictionary modes, browse letter, Enter key focus, saved words, vocabulary cards and category switch, grammar tabs, full 15-question runs of the antonym, synonym and vocabulary quizzes, review of answered questions, About and Help. **168 checks passed** with no console errors.
+- Phone browser flow at 412 × 915 (Galaxy S26 Ultra-class viewport) with touch emulation: menu, dictionary search, Bengali example search, SAVE, COPY, SOUND, Saved Words (also after a page reload), vocabulary cards, exam vocabulary, grammar, quizzes, About and Help; no horizontal overflow and no console errors.
 - Small-phone check at 360 × 800: menu, dictionary and quiz fit without horizontal overflow.
-- Full 15-question quiz run completed and restarted. English-to-Bengali search (`cat` → বিড়াল), Bengali-to-English search (`বিড়াল` → cat), English definitions and related-word jumps verified.
-- Published Android APK (from the GitHub Actions build) verified with `apksigner` and `aapt2`: package `com.rahid.englishbengalidictionary`, version 2.0.0 (code 2), portrait activity, TTS service query, valid signature with the release key, no `INTERNET` permission. It was **not** installed on a physical phone or emulator for this build, so the native text-to-speech bridge has been compile-checked but not heard on a device.
-- Published Windows files: checksums verified; setup and portable file metadata show version 2.0.0 and the product name; the portable `.exe` launched and opened a responding window titled “Rahid English to Bengali dictionary”, and its bundled app files contain the v2.0.0 retro interface and fonts. The installer was not run on the build machine and the Windows files are not code-signed.
-- Published GitHub release `v2.0.0`: all release files were downloaded and matched `SHA256SUMS.txt`.
+- The Android speech bridge call was tested with a stand-in bridge; the word `cat` reached the bridge. The Web Speech fallback was checked on the phone flow.
+- Full 15-question quiz runs completed for all three quiz types. Every question had 4 filled and different options. English-to-Bengali search (`cat` → বিড়াল), Bengali-to-English search (`বিড়াল` → cat), English definitions and related-word jumps were verified.
+- Published Android APK (from the GitHub Actions build) verified with `apksigner` and `aapt2`: package `com.rahid.englishbengalidictionary`, version 2.1.0 (code 3), portrait activity, TTS service query, valid signature with the release key, no `INTERNET` permission. It was **not** installed on a physical phone or emulator for this build, so the native text-to-speech bridge has been compile-checked but not heard on a device.
+- Published Windows files: checksums verified; setup and portable file metadata show version 2.1.0 and the product name; the portable `.exe` launched and opened a responding window titled “Rahid English to Bengali dictionary”, and its bundled app files contain the v2.1.0 retro interface and fonts. The installer was not run on the build machine and the Windows files are not code-signed.
+- Published GitHub release `v2.1.0`: all release files were downloaded and matched `SHA256SUMS.txt`.
 
 ## Credits and licenses
 

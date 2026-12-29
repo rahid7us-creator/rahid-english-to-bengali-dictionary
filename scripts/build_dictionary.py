@@ -268,7 +268,7 @@ def main() -> None:
     total = len(full_sorted) + len(ext_sorted)
     meta = {
         "name": "Rahid English to Bengali dictionary",
-        "version": "2.0.0",
+        "version": "2.1.0",
         "total": total,
         "full": len(full_sorted),
         "extended": len(ext_sorted),

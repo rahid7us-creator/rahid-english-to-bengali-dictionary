@@ -1,7 +1,7 @@
 {
   "name": "rahid-english-to-bengali-dictionary",
   "productName": "Rahid English to Bengali dictionary",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "An old-style offline talking English to Bengali dictionary for Android and Windows.",
   "main": "electron/main.cjs",
   "author": "Rahid",

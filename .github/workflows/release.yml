@@ -16,7 +16,7 @@ permissions:
   contents: write
 
 env:
-  RELEASE_TAG: v2.0.0
+  RELEASE_TAG: v2.1.0
 
 jobs:
   windows:
@@ -41,8 +41,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$RELEASE_TAG" \
-            "dist/windows/Rahid-English-Bengali-Dictionary-Setup-2.0.0.exe" \
-            "dist/windows/Rahid-English-Bengali-Dictionary-Portable-2.0.0.exe" \
+            "dist/windows/Rahid-English-Bengali-Dictionary-Setup-2.1.0.exe" \
+            "dist/windows/Rahid-English-Bengali-Dictionary-Portable-2.1.0.exe" \
             --repo "${{ github.repository }}" --clobber
 
   android:
@@ -97,8 +97,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk "release/Rahid-English-Bengali-Dictionary-2.0.0.apk"
-          gh release upload "$RELEASE_TAG" "release/Rahid-English-Bengali-Dictionary-2.0.0.apk" --repo "${{ github.repository }}" --clobber
+          cp android/app/build/outputs/apk/release/app-release.apk "release/Rahid-English-Bengali-Dictionary-2.1.0.apk"
+          gh release upload "$RELEASE_TAG" "release/Rahid-English-Bengali-Dictionary-2.1.0.apk" --repo "${{ github.repository }}" --clobber
 
   checksums:
     needs: [windows, android]

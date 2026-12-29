@@ -42,6 +42,9 @@ async function openMenu(page) {
 async function desktopFlow() {
   const page = await browser.newPage({ viewport: { width: 1440, height: 920 }, deviceScaleFactor: 1 });
   watch(page, 'desktop');
+  await page.addInitScript(() => {
+    window.RahidTTS = { speak(word) { window.__rahidSpoken = word; } };
+  });
   await page.goto(BASE, { waitUntil: 'load' });
   await openMenu(page);
   assert(await page.locator('.menu-btn').count() === 12, 'main menu has 12 buttons in two groups');
@@ -53,8 +56,17 @@ async function desktopFlow() {
   await page.locator('[data-go="dictionary"][data-mode="e2b"]').click();
   await page.waitForSelector('#dictInput');
   await page.waitForTimeout(200);
+  assert(await page.locator('#windowTitle').innerText() === 'Dictionary', 'dictionary title bar says Dictionary');
   assert((await page.locator('.paper-hint').innerText()).includes('Type a word above'), 'empty dictionary shows a start hint');
   await shot(page, 'desktop-dictionary-empty.png');
+  await page.locator('#dictBrowse').selectOption('b');
+  await page.waitForTimeout(150);
+  assert((await page.locator('.paper-word').innerText()).toLowerCase().startsWith('b'), 'browse letter opens the first word');
+  await page.locator('#dictInput').fill('book');
+  await page.waitForTimeout(150);
+  await page.locator('#dictInput').press('Enter');
+  await page.waitForTimeout(150);
+  assert(!(await page.locator('#dictInput').evaluate((el) => el === document.activeElement)), 'Enter closes the keyboard focus');
   await page.locator('#dictInput').fill('cat');
   await page.waitForTimeout(250);
   assert(await page.locator('.paper-word').innerText() === 'cat', 'search finds cat');
@@ -72,6 +84,7 @@ async function desktopFlow() {
   await page.locator('[data-dict-action="sound"]').click();
   await page.waitForTimeout(150);
   assert((await page.locator('#dictStatus').innerText()).includes('Speaking'), 'SOUND reports speaking');
+  assert(await page.evaluate(() => window.__rahidSpoken) === 'cat', 'SOUND sends the word to the Android speech bridge');
   await shot(page, 'desktop-dictionary-saved.png');
 
   // Related word jump
@@ -157,6 +170,9 @@ async function desktopFlow() {
   await page.locator('[data-go="quiz"][data-quiz="ant"]').click();
   await page.waitForSelector('#quizPrimary');
   await page.waitForTimeout(200);
+  assert(await page.locator('#quizPrompt').innerText() === 'Click on the Antonym of this Word', 'quiz start shows the original prompt');
+  assert((await page.locator('#quizWord').innerText()).trim() === '', 'quiz start has a blank word box');
+  assert(await page.locator('#quizNumbers .quiz-num').count() === 15, 'quiz start lists all 15 numbers');
   await shot(page, 'desktop-quiz-start.png');
   await page.locator('#quizPrimary').click();
   await page.waitForTimeout(200);
@@ -168,7 +184,18 @@ async function desktopFlow() {
     await page.locator('#quizOptions .quiz-option:not([disabled])').first().click();
     await page.waitForTimeout(50);
     assert((await page.locator('#quizFeedback').innerText()).length > 0, 'question ' + (i + 1) + ' gives feedback');
-    if (i === 0) await shot(page, 'desktop-quiz-answered.png');
+    if (i === 0) {
+      await shot(page, 'desktop-quiz-answered.png');
+      await page.locator('#quizPrimary').click();
+      await page.waitForTimeout(80);
+      await page.locator('#quizNumbers [data-quiz-number="0"]').click();
+      await page.waitForTimeout(80);
+      const reviewText = await page.locator('#quizFeedback').innerText();
+      assert(reviewText === 'Correct!' || reviewText.includes('Correct answer:'), 'reviewing an answered question shows the correct answer');
+      await page.locator('#quizNumbers [data-quiz-number="1"]').click();
+      await page.waitForTimeout(60);
+      continue;
+    }
     await page.locator('#quizPrimary').click();
     await page.waitForTimeout(60);
   }
@@ -181,7 +208,7 @@ async function desktopFlow() {
   await page.locator('[data-go="menu"]').last().click();
   await openMenu(page);
 
-  // Synonyms and vocabulary tests start with 4 options
+  // Synonyms and vocabulary tests: full 15-question runs with 4 filled options
   for (const type of ['syn', 'vocab']) {
     await page.locator('[data-go="quiz"][data-quiz="' + type + '"]').click();
     await page.waitForSelector('#quizPrimary');
@@ -189,7 +216,19 @@ async function desktopFlow() {
     await page.waitForTimeout(200);
     assert(await page.locator('#quizOptions .quiz-option').count() === 4, type + ' quiz shows 4 options');
     assert((await page.locator('.quiz-word').innerText()).length > 0, type + ' quiz shows a question');
-    if (type === 'vocab') await shot(page, 'desktop-quiz-vocab.png');
+    for (let i = 0; i < 15; i += 1) {
+      const optionTexts = (await page.locator('#quizOptions .opt-text').allInnerTexts()).map((t) => t.trim());
+      assert(optionTexts.length === 4 && optionTexts.every((t) => t.length > 0 && t !== '—'), type + ' question ' + (i + 1) + ' has 4 filled options');
+      assert(new Set(optionTexts).size === 4, type + ' question ' + (i + 1) + ' has 4 different options');
+      await page.locator('#quizOptions .quiz-option:not([disabled])').first().click();
+      await page.waitForTimeout(40);
+      assert((await page.locator('#quizFeedback').innerText()).length > 0, type + ' question ' + (i + 1) + ' gives feedback');
+      if (i === 0 && type === 'vocab') await shot(page, 'desktop-quiz-vocab.png');
+      await page.locator('#quizPrimary').click();
+      await page.waitForTimeout(50);
+    }
+    assert(await page.locator('#quizPrimary').innerText() === 'PLAY AGAIN', type + ' quiz finishes after 15 questions');
+    assert((await page.locator('#quizFeedback').innerText()).includes('Final score'), type + ' quiz shows a final score');
     await page.locator('[data-go="menu"]').last().click();
     await openMenu(page);
   }
@@ -198,7 +237,7 @@ async function desktopFlow() {
   await page.locator('[data-go="about"]').click();
   await page.waitForSelector('.about-paper');
   await page.waitForTimeout(200);
-  assert((await page.locator('.about-version').innerText()).includes('2.0.0'), 'About shows version 2.0.0');
+  assert((await page.locator('.about-version').innerText()).includes('2.1.0'), 'About shows version 2.1.0');
   await shot(page, 'desktop-about.png');
   await page.locator('[data-title-action="help"]').click();
   await page.waitForSelector('#dialogBackdrop:not([hidden])');
@@ -267,6 +306,14 @@ async function mobileFlow() {
   await page.waitForTimeout(200);
   assert((await page.locator('#wordList .wi-en').allInnerTexts()).includes('cat'), 'mobile Saved Words keeps cat');
   await shot(page, 'mobile-saved.png');
+  await page.locator('[data-dict-action="menu"]').click();
+  await openMenu(page);
+  await page.reload({ waitUntil: 'load' });
+  await openMenu(page);
+  await page.locator('[data-go="dictionary"][data-mode="saved"]').click();
+  await page.waitForSelector('#dictInput');
+  await page.waitForTimeout(150);
+  assert((await page.locator('#wordList .wi-en').allInnerTexts()).includes('cat'), 'mobile Saved Words stay after reload');
   await page.locator('[data-dict-action="menu"]').click();
   await openMenu(page);
 

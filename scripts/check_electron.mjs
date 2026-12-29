@@ -20,7 +20,7 @@ try {
   console.log('title:', await page.title());
   console.log('window title bar:', await page.locator('#windowTitle').innerText());
   console.log('menu buttons:', await page.locator('.menu-btn').count());
-  console.log('offline word count:', await page.locator('.status-strip span').first().innerText());
+  console.log('offline word count:', await page.evaluate(() => window.RAHID_DATA.meta.total));
   await page.screenshot({ path: '.cache/shots/electron-menu.png' });
 
   await page.locator('[data-go="dictionary"][data-mode="e2b"]').click();

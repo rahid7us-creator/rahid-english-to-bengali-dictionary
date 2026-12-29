@@ -5,10 +5,10 @@ const APP_ID = 'com.rahid.englishbengalidictionary';
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 600,
-    height: 880,
-    minWidth: 380,
-    minHeight: 620,
+    width: 960,
+    height: 860,
+    minWidth: 700,
+    minHeight: 640,
     show: false,
     autoHideMenuBar: true,
     backgroundColor: '#008080',

@@ -3,7 +3,7 @@
   'use strict';
 
   const DATA = window.RAHID_DATA;
-  const APP_VERSION = '2.0.0';
+  const APP_VERSION = '2.1.0';
   const SEARCH_LIMIT = 80;
   const BROWSE_STEP = 80;
   const SAVED_KEY = 'rahid.saved.v1';
@@ -163,32 +163,32 @@
   // ---------- Dictionaries and search ----------
   const MODES = {
     e2b: {
-      title: 'Dictionary - English to Bengali',
-      bnTitle: 'ইংরেজি থেকে বাংলা',
+      title: 'Dictionary',
+      bnTitle: '( ইংরেজি থেকে বাংলা )',
       label: 'TYPE THE WORD',
       placeholder: 'Type an English word...',
       lang: 'en',
       browse: true
     },
     b2e: {
-      title: 'Dictionary - Bengali to English',
-      bnTitle: 'বাংলা থেকে ইংরেজি',
+      title: 'Dictionary',
+      bnTitle: '( বাংলা থেকে ইংরেজি )',
       label: 'বাংলা শব্দ বা অর্থ লিখুন',
       placeholder: 'বাংলা অর্থ লিখুন...',
       lang: 'bn',
       browse: false
     },
     e2e: {
-      title: 'Dictionary - English to English',
-      bnTitle: 'ইংরেজি থেকে ইংরেজি',
+      title: 'Dictionary',
+      bnTitle: '( ইংরেজি থেকে ইংরেজি )',
       label: 'TYPE THE WORD',
       placeholder: 'Type an English word...',
       lang: 'en',
       browse: true
     },
     saved: {
-      title: 'Saved Words',
-      bnTitle: 'সংরক্ষিত শব্দ',
+      title: 'Dictionary',
+      bnTitle: '( সংরক্ষিত শব্দ )',
       label: 'FILTER SAVED WORDS',
       placeholder: 'Filter saved words...',
       lang: 'en',
@@ -400,10 +400,6 @@
         '</fieldset>' +
       '</div>' +
       '<footer class="menu-footer">' +
-        '<div class="status-strip">' +
-          '<span>' + formatNumber(meta.total) + ' words</span>' +
-          '<span>Version ' + esc(APP_VERSION) + ' · Offline</span>' +
-        '</div>' +
         '<p class="menu-contact">rahid7us @ yahoo.com</p>' +
       '</footer>';
   }
@@ -463,9 +459,14 @@
     const info = MODES[D.mode];
     const letters = LETTERS.map((letter) => '<option value="' + letter + '">' + letter.toUpperCase() + '</option>').join('');
     const labelClass = 'dict-search-label' + (D.mode === 'b2e' ? ' dict-search-label--bn' : '');
+    const ornament = '<svg viewBox="0 0 26 22" width="26" height="22" aria-hidden="true" focusable="false"><rect x="2" y="2" width="22" height="18" fill="#1f4fb0" stroke="#00123a" stroke-width="2"/><rect x="5" y="4" width="7" height="14" fill="#f3f7ff" stroke="#5a6a8c"/><rect x="14" y="4" width="7" height="14" fill="#f3f7ff" stroke="#5a6a8c"/><path d="M13 4v14" stroke="#5a6a8c"/><rect x="17" y="2" width="4" height="7" fill="#e53935"/></svg>';
     return '' +
       '<div class="dict-masthead">' +
-        '<div class="dict-title-bn" lang="bn">রাহিদ ডিজিটাল ডিকশনারী</div>' +
+        '<div class="dict-title-row">' +
+          '<span class="dict-ornament" aria-hidden="true">' + ornament + '</span>' +
+          '<div class="dict-title-bn" lang="bn">রাহিদ ডিজিটাল ডিকশনারী</div>' +
+          '<span class="dict-ornament" aria-hidden="true">' + ornament + '</span>' +
+        '</div>' +
         '<div class="dict-title-sub" lang="bn">' + esc(info.bnTitle) + '</div>' +
       '</div>' +
       '<div class="dict-search-row">' +
@@ -486,20 +487,20 @@
           '</div>' +
           '<div class="word-list" id="wordList" role="listbox" aria-label="Word list"></div>' +
         '</section>' +
-        '<section class="dict-pane" aria-label="Meaning">' +
-          '<div class="pane-head"><span class="pane-title pane-title--bn" lang="bn">উচ্চারণ ও বাংলা অর্থ</span></div>' +
+        '<section class="dict-pane dict-pane--meaning" aria-label="Meaning">' +
+          '<div class="pane-head"><span class="pane-title pane-title--bn" lang="bn">উচ্চারণ ও বাংলা অর্থ:-</span></div>' +
           '<div class="meaning-paper" id="meaningBox"></div>' +
         '</section>' +
-      '</div>' +
-      '<div class="control-panel">' +
-        '<div class="control-title">CONTROL</div>' +
-        '<div class="control-buttons">' +
-          '<button type="button" class="ctrl-btn ctrl-sound" data-dict-action="sound">SOUND</button>' +
-          '<button type="button" class="ctrl-btn ctrl-save" id="dictSaveBtn" data-dict-action="save">SAVE</button>' +
-          '<button type="button" class="ctrl-btn ctrl-copy" data-dict-action="copy">COPY</button>' +
-          '<button type="button" class="ctrl-btn ctrl-about" data-dict-action="about">ABOUT</button>' +
-          '<button type="button" class="ctrl-btn ctrl-help" data-dict-action="help">HELP</button>' +
-          '<button type="button" class="ctrl-btn ctrl-menu" data-dict-action="menu">MENU</button>' +
+        '<div class="control-panel">' +
+          '<div class="control-title">CONTROL</div>' +
+          '<div class="control-buttons">' +
+            '<button type="button" class="ctrl-btn ctrl-sound" data-dict-action="sound">SOUND</button>' +
+            '<button type="button" class="ctrl-btn ctrl-save" id="dictSaveBtn" data-dict-action="save">SAVE</button>' +
+            '<button type="button" class="ctrl-btn ctrl-copy" data-dict-action="copy">COPY</button>' +
+            '<button type="button" class="ctrl-btn ctrl-about" data-dict-action="about">ABOUT</button>' +
+            '<button type="button" class="ctrl-btn ctrl-help" data-dict-action="help">HELP</button>' +
+            '<button type="button" class="ctrl-btn ctrl-menu" data-dict-action="menu">MENU</button>' +
+          '</div>' +
         '</div>' +
       '</div>' +
       '<div class="dict-status" id="dictStatus" role="status" aria-live="polite"></div>' +
@@ -625,10 +626,7 @@
 
   function renderDictEntry(item) {
     const D = state.dict;
-    const isSaved = savedWords.includes(item.key);
-    const badge = item.rich ? (item.curated ? 'Hand-checked entry' : 'Full entry') : 'Extended glossary';
-    let html = '<div class="paper-top"><span class="paper-badge">' + badge + '</span>' + (isSaved ? '<span class="paper-badge paper-badge--saved">Saved</span>' : '') + '</div>';
-    html += '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
+    let html = '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
 
     let bnHtml = '';
     if (item.bn.length) {
@@ -743,7 +741,7 @@
     if (D.mode === 'b2e') {
       D.results = q ? reverseSearch(value) : [];
       D.selected = D.results[0] || null;
-      D.status = !q ? defaultDictStatus('b2e') : (D.results.length ? D.results.length + (D.results.length === 1 ? ' match' : ' matches') + '. Tap a word to read it.' : 'কোনো মিল পাওয়া যায়নি।');
+      D.status = !q ? defaultDictStatus('b2e') : (D.results.length ? 'Tap a word to read it.' : 'কোনো মিল পাওয়া যায়নি।');
     } else if (D.mode === 'saved') {
       const list = currentDictWords();
       if (q) {
@@ -757,9 +755,7 @@
       D.results = q ? searchEnglish(value, D.mode === 'e2e') : [];
       D.selected = q ? (D.results[0] || null) : null;
       D.status = !q ? defaultDictStatus(D.mode)
-        : (D.results.length
-          ? (D.results.length >= SEARCH_LIMIT ? 'Top ' + SEARCH_LIMIT + ' matches' : D.results.length + (D.results.length === 1 ? ' match' : ' matches')) + '. Tap a word to open it.'
-          : 'No match found.');
+        : (D.results.length ? 'Tap a word to open it.' : 'No match found.');
     }
     refreshDictionary(false, false);
   }
@@ -1018,10 +1014,7 @@
 
   function renderVocabPaper(item) {
     if (!item) return '<div class="paper-hint"><p>No word selected.</p></div>';
-    const isSaved = savedWords.includes(item.key);
-    const badge = item.rich ? (item.curated ? 'Hand-checked entry' : 'Full entry') : 'Extended glossary';
-    let html = '<div class="paper-top"><span class="paper-badge">' + badge + '</span>' + (isSaved ? '<span class="paper-badge paper-badge--saved">Saved</span>' : '') + '</div>';
-    html += '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
+    let html = '<div class="paper-word" lang="en">' + esc(item.word) + '</div>';
     if (item.bn.length) {
       html += '<div class="paper-bn" lang="bn">' + esc(item.bn[0]) + '</div>';
       if (item.bn.length > 1) html += '<div class="paper-bn-more" lang="bn">' + item.bn.slice(1, 5).map((m) => esc(m)).join(' · ') + '</div>';
@@ -1247,9 +1240,9 @@
 
   // ---------- Quiz engine ----------
   const QUIZ_META = {
-    ant: { title: 'Antonym Quiz', banner: 'ANTONYM QUIZ' },
-    syn: { title: 'Synonyms Test', banner: 'SYNONYMS TEST' },
-    vocab: { title: 'Vocabulary Test', banner: 'VOCABULARY TEST' }
+    ant: { title: 'Antonym Quiz', banner: 'ANTONYM QUIZ', prompt: 'Click on the Antonym of this Word' },
+    syn: { title: 'Synonyms Test', banner: 'SYNONYMS TEST', prompt: 'Click on the Synonym of this Word' },
+    vocab: { title: 'Vocabulary Test', banner: 'VOCABULARY TEST', prompt: 'Choose the correct Bengali meaning' }
   };
 
   let quizCache = null;
@@ -1394,7 +1387,7 @@
         '</section>' +
         '<section class="quiz-panel quiz-main-panel">' +
           '<p class="quiz-prompt" id="quizPrompt"></p>' +
-          '<div class="quiz-word" id="quizWord">—</div>' +
+          '<div class="quiz-word" id="quizWord"></div>' +
           '<div class="quiz-options" id="quizOptions"></div>' +
           '<p class="quiz-feedback" id="quizFeedback" role="status" aria-live="polite"></p>' +
         '</section>' +
@@ -1403,11 +1396,11 @@
           '<div class="result-cell"><span class="result-label result-label--right">Right Answers</span><output class="result-value" id="quizRight">0</output></div>' +
           '<div class="result-cell"><span class="result-label result-label--wrong">Wrong Answers</span><output class="result-value" id="quizWrong">0</output></div>' +
         '</section>' +
-      '</div>' +
-      '<div class="quiz-actions">' +
-        '<button type="button" class="retro-btn retro-btn--primary" id="quizPrimary">PRESS START</button>' +
-        '<button type="button" class="retro-btn" data-go="dictionary" data-mode="e2b">SEARCH</button>' +
-        '<button type="button" class="retro-btn" data-go="menu">EXIT</button>' +
+        '<div class="quiz-actions">' +
+          '<button type="button" class="retro-btn retro-btn--primary" id="quizPrimary">PRESS START</button>' +
+          '<button type="button" class="retro-btn" data-go="dictionary" data-mode="e2b">SEARCH</button>' +
+          '<button type="button" class="retro-btn" data-go="menu">EXIT</button>' +
+        '</div>' +
       '</div>';
   }
 
@@ -1433,7 +1426,7 @@
         const classes = ['quiz-num'];
         if (Q.started && !Q.finished && i === Q.index) classes.push('is-current');
         if (a) classes.push(a.correct ? 'is-right' : 'is-wrong');
-        const enabled = Q.started && !Q.finished && (i === Q.index || !!a);
+        const enabled = Q.started && !Q.finished;
         html += '<button type="button" class="' + classes.join(' ') + '" data-quiz-number="' + i + '"' +
           (enabled ? '' : ' disabled') +
           ' aria-label="Question ' + (i + 1) + (a ? (a.correct ? ', correct' : ', wrong') : '') + '"' +
@@ -1444,25 +1437,26 @@
 
     const promptEl = document.getElementById('quizPrompt');
     if (promptEl) {
-      promptEl.textContent = !Q.started ? 'Press Start to begin the quiz'
+      promptEl.textContent = !Q.started ? (QUIZ_META[Q.type].prompt || '')
         : Q.finished ? 'Quiz complete'
           : (current ? current.prompt : '');
     }
 
     const wordEl = document.getElementById('quizWord');
     if (wordEl) {
-      let wordText = 'Press Start to begin';
+      let wordText = '';
       if (Q.started && Q.finished) wordText = 'Quiz complete!';
       else if (Q.started && current) wordText = current.word;
       wordEl.textContent = wordText;
       wordEl.classList.toggle('is-long', wordText.length > 13);
+      wordEl.classList.toggle('is-empty', !wordText);
     }
 
     const optionsEl = document.getElementById('quizOptions');
     if (optionsEl) {
       if (!Q.started || !current) {
         optionsEl.innerHTML = [0, 1, 2, 3].map((i) =>
-          '<button type="button" class="quiz-option is-placeholder" disabled><span class="opt-num">' + (i + 1) + '</span><span class="opt-text">—</span></button>'
+          '<button type="button" class="quiz-option is-placeholder" disabled><span class="opt-num">' + (i + 1) + '</span><span class="opt-text"></span></button>'
         ).join('');
       } else {
         const answered = !!answer || Q.finished;
@@ -1528,6 +1522,12 @@
     renderQuizParts();
   }
 
+  function quizAnswerFeedback(question, answer) {
+    if (answer && answer.correct) return 'Correct!';
+    const correctDisplay = question.options.filter((opt) => isOptionCorrect(question, opt)).join(' / ');
+    return 'Wrong. Correct answer: ' + correctDisplay;
+  }
+
   function answerQuizOption(option) {
     const Q = state.quiz;
     if (!Q.started || Q.finished) return;
@@ -1536,16 +1536,10 @@
     if (!current) return;
     const correct = isOptionCorrect(current, option);
     Q.answers[Q.index] = { selected: option, correct };
-    if (correct) {
-      Q.right += 1;
-      Q.feedback = 'Correct!';
-      Q.feedbackKind = 'right';
-    } else {
-      Q.wrong += 1;
-      const correctDisplay = current.options.filter((opt) => isOptionCorrect(current, opt)).join(' / ');
-      Q.feedback = 'Wrong. Correct answer: ' + correctDisplay;
-      Q.feedbackKind = 'wrong';
-    }
+    if (correct) Q.right += 1;
+    else Q.wrong += 1;
+    Q.feedback = quizAnswerFeedback(current, Q.answers[Q.index]);
+    Q.feedbackKind = correct ? 'right' : 'wrong';
     renderQuizParts();
   }
 
@@ -1573,11 +1567,12 @@
   function selectQuizNumber(index) {
     const Q = state.quiz;
     if (!Q.started || Q.finished) return;
-    if (index !== Q.index && !Q.answers[index]) return;
+    if (!Number.isInteger(index) || index < 0 || index >= (Q.questions.length || 15)) return;
     Q.index = index;
     const answer = Q.answers[index];
-    if (answer) {
-      Q.feedback = answer.correct ? 'Correct!' : 'Wrong answer.';
+    const question = Q.questions[index];
+    if (answer && question) {
+      Q.feedback = quizAnswerFeedback(question, answer);
       Q.feedbackKind = answer.correct ? 'right' : 'wrong';
     } else {
       Q.feedback = '';
@@ -1630,7 +1625,7 @@
   // ---------- Screen shell ----------
   function screenTitle() {
     switch (state.screen) {
-      case 'dictionary': return MODES[state.dict.mode].title;
+      case 'dictionary': return 'Dictionary';
       case 'vocab': return state.vocab.kind === 'exam' ? 'Exam Vocabulary' : 'Multimedia Vocabulary';
       case 'grammar': return 'Structural Grammar';
       case 'quiz': return QUIZ_META[state.quiz.type].title;
@@ -1729,9 +1724,10 @@
         const D = state.dict;
         D.browseLetter = LETTERS.includes(target.value) ? target.value : 'a';
         D.browseLimit = BROWSE_STEP;
-        D.selected = null;
-        D.status = 'Browsing words that start with ' + D.browseLetter.toUpperCase() + '.';
-        refreshDictionary(false, false);
+        const first = currentDictWords()[0] || null;
+        D.selected = first;
+        D.status = 'Browsing words that start with ' + D.browseLetter.toUpperCase() + (first ? '. Showing “' + truncate(lookup(first).word, 26) + '”.' : '.');
+        refreshDictionary(true, false);
         const listEl = document.getElementById('wordList');
         if (listEl) listEl.scrollTop = 0;
       } else if (target.id === 'vocabCategory') {
@@ -1753,10 +1749,13 @@
       } else if (event.key === 'Enter') {
         event.preventDefault();
         const words = currentDictWords();
-        if (words.length && !state.dict.selected) {
-          state.dict.selected = words[0];
-          setDictStatus('Selected “' + truncate(lookup(words[0]).word, 26) + '”.');
-          refreshDictionary(true, true);
+        if (words.length) {
+          if (!state.dict.selected) {
+            state.dict.selected = words[0];
+            setDictStatus('Selected “' + truncate(lookup(words[0]).word, 26) + '”.');
+            refreshDictionary(true, true);
+          }
+          target.blur();
         }
       } else if (event.key === 'Escape' && target.value) {
         event.preventDefault();

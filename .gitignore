@@ -8,6 +8,7 @@ node_modules/
 dist/
 release/*.exe
 release/*.apk
+release/SHA256SUMS.txt
 
 # Android build output and local signing secrets
 android/.gradle/

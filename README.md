@@ -164,7 +164,7 @@ The workflow in `.github/workflows/release.yml` builds the Windows installer, po
 - Small-phone check at 360 × 800: menu, dictionary and quiz fit without horizontal overflow.
 - Full 15-question quiz run completed and restarted. English-to-Bengali search (`cat` → বিড়াল), Bengali-to-English search (`বিড়াল` → cat), English definitions and related-word jumps verified.
 - Published Android APK (from the GitHub Actions build) verified with `apksigner` and `aapt2`: package `com.rahid.englishbengalidictionary`, version 2.0.0 (code 2), portrait activity, TTS service query, valid signature with the release key, no `INTERNET` permission. It was **not** installed on a physical phone or emulator for this build, so the native text-to-speech bridge has been compile-checked but not heard on a device.
-- Published Windows files: checksums verified; setup metadata and embedded app checked; portable `.exe` launched and opened its window titled “Rahid English to Bengali dictionary”. The installer was not run on the build machine and the Windows files are not code-signed.
+- Published Windows files: checksums verified; setup and portable file metadata show version 2.0.0 and the product name; the portable `.exe` launched and opened a responding window titled “Rahid English to Bengali dictionary”, and its bundled app files contain the v2.0.0 retro interface and fonts. The installer was not run on the build machine and the Windows files are not code-signed.
 - Published GitHub release `v2.0.0`: all release files were downloaded and matched `SHA256SUMS.txt`.
 
 ## Credits and licenses

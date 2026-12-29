@@ -2,6 +2,15 @@ name: Build release files
 
 on:
   workflow_dispatch:
+    inputs:
+      skip_windows:
+        description: "Skip the Windows build (use when the Windows files are already attached to the release)"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
 
 permissions:
   contents: write
@@ -11,6 +20,7 @@ env:
 
 jobs:
   windows:
+    if: ${{ github.event.inputs.skip_windows != 'true' }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -58,8 +68,12 @@ jobs:
           "$SDKMANAGER" "platforms;android-37.0" "build-tools;37.0.0" "platform-tools"
       - name: Install dependencies
         run: npm ci --ignore-scripts
-      - name: Sync web assets
-        run: npx cap sync android
+      - name: Prepare web assets
+        run: |
+          mkdir -p android/app/src/main/assets/public
+          cp -R src/. android/app/src/main/assets/public/
+          cp capacitor.config.json android/app/src/main/assets/capacitor.config.json
+          printf '[]\n' > android/app/src/main/assets/capacitor.plugins.json
       - name: Write signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -88,6 +102,7 @@ jobs:
 
   checksums:
     needs: [windows, android]
+    if: ${{ !cancelled() && needs.android.result == 'success' && (needs.windows.result == 'success' || needs.windows.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - name: Create and attach checksums
